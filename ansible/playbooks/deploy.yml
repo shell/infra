@@ -135,6 +135,21 @@
       loop: "{{ deploy_dirs }}"
       register: found_compose_files
 
+    # Bind-mount data dirs that must exist with specific ownership before the
+    # container first starts (Docker would create them as root). Per host:
+    #   compose_data_dirs: [{ path: /mnt/data/loki, owner: 1000, group: 1000 }]
+    - name: Ensure compose data dirs exist
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: "{{ item.owner }}"
+        group: "{{ item.group }}"
+        mode: "0755"
+      become: true
+      loop: "{{ compose_data_dirs | default([]) }}"
+      loop_control:
+        label: "{{ item.path }}"
+
     - name: Deploy services with docker compose
       ansible.builtin.shell: |
         cd "{{ base_path }}/{{ item.item }}"

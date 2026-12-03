@@ -1,0 +1,27 @@
+---
+# Grafana Alloy as a native systemd service via grafana.grafana.alloy. Ships
+# the systemd journal and (when Docker is present) container logs to Loki on
+# monitor. Config: templates/config.alloy.j2. Design:
+# docs/superpowers/specs/2026-12-03-loki-alloy-logging-design.md
+#
+# Alloy's HTTP server (UI, /-/ready) stays on its default 127.0.0.1:12345.
+# Don't set --server.http.listen-addr in CUSTOM_ARGS: the role then validates
+# it with ansible.utils.ipaddr, which needs extra controller dependencies.
+# The role itself waits for /-/ready after (re)starting.
+
+# Render here, not in include_role vars: those are evaluated lazily inside the
+# grafana role, where role_path points at ITS templates/config.alloy.j2 (which
+# renders alloy_config itself → infinite recursion).
+- name: alloy | Render config
+  ansible.builtin.set_fact:
+    _alloy_config: "{{ lookup('ansible.builtin.template', role_path + '/templates/config.alloy.j2') }}"
+
+- name: alloy | Install and configure
+  ansible.builtin.include_role:
+    name: grafana.grafana.alloy
+  vars:
+    alloy_config: "{{ _alloy_config }}"
+    # journal access; docker socket access for container logs
+    alloy_user_groups: "{{ ['systemd-journal'] + (['docker'] if monitoring_has_docker else []) }}"
+    alloy_env_file_vars:
+      CUSTOM_ARGS: "--disable-reporting"

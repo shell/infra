@@ -1,0 +1,26 @@
+services:
+  loki:
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    container_name: loki
+    command: -config.file=/etc/loki/loki.yml
+    # /mnt/data/loki is created 1000:1000 by deploy.yml (compose_data_dirs)
+    user: "1000:1000"
+    ports:
+      # Alloy pushes from the LAN; UFW allows firewall_lan only (host_vars/monitor.yml)
+      - 3100:3100
+    mem_limit: 1g
+    environment:
+      # Go GC soft limit below mem_limit: collect harder before the OOM killer
+      - GOMEMLIMIT=900MiB
+    restart: unless-stopped
+    # No healthcheck: the image is distroless (no shell/wget/curl). Readiness:
+    # curl http://192.168.10.230:3100/ready
+    volumes:
+      - ./config/loki.yml:/etc/loki/loki.yml:ro
+      - /mnt/data/loki:/loki
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    external: true

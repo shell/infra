@@ -1,0 +1,63 @@
+# Grafana Loki — single binary ("monolithic" mode), filesystem storage.
+# Alloy agents on every host push here (port 3100); Grafana queries it over the
+# `monitoring` Docker network (http://loki:3100). Design:
+# docs/superpowers/specs/2026-12-03-loki-alloy-logging-design.md
+
+# Single tenant: no X-Scope-OrgID header needed. Loki is LAN-only (UFW).
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  log_level: info
+
+# Settings shared by all Loki components running inside this one process.
+common:
+  # Everything lives under /loki (= /mnt/data/loki on the host)
+  path_prefix: /loki
+  # One instance: no replication, ring state kept in memory
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+# How data is laid out on disk. Never edit an existing period; add a new one
+# with a future `from` date to change schema/store.
+# `from` must predate any log line Loki will accept (it takes lines up to a
+# week old): a line older than the first period gets HTTP 500, which Alloy
+# retries forever, blocking its whole queue. Hence a date well in the past.
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb             # index format (current recommendation)
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h           # one index file per day (required for retention)
+
+limits_config:
+  # 180 days. Applied by the compactor below.
+  retention_period: 4320h
+  # Needed for OTLP ingest and Logs Drilldown's detected fields
+  allow_structured_metadata: true
+  volume_enabled: true
+
+ingester:
+  wal:
+    # Max memory used replaying the WAL after a restart (default 4GB, above the
+    # 1 GiB container limit → OOM-kill loop on every restart)
+    replay_memory_ceiling: 512MB
+
+# The compactor merges index files and deletes chunks older than retention.
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+# Don't phone home to Grafana Labs
+analytics:
+  reporting_enabled: false

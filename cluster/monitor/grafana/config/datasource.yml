@@ -38,3 +38,14 @@ datasources:
   isDefault: false
   access: proxy
   editable: true
+
+# Logs from Alloy agents on every host (cluster/monitor/loki, same Docker network)
+- name: Loki
+  uid: loki
+  type: loki
+  url: http://loki:3100
+  access: proxy
+  isDefault: false
+  editable: true
+  jsonData:
+    maxLines: 1000

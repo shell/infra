@@ -8,6 +8,9 @@ collections:
     version: 0.30.2
   - name: community.beszel
     version: 2.1.0
+  # Alloy log-shipping agent (roles/monitoring_agents/agents/alloy)
+  - name: grafana.grafana
+    version: 6.2.0
   # Exact pins = what the runner resolved before pinning (no behaviour change).
   # CI only reinstalls when this file's hash changes (see workflows).
   - name: community.general

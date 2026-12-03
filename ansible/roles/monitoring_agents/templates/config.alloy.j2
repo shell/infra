@@ -1,0 +1,127 @@
+// Grafana Alloy — log shipping for {{ inventory_hostname }}
+// Managed by Ansible: roles/monitoring_agents/templates/config.alloy.j2
+//
+// Alloy config is a graph of components. Each block is
+//   <component.name> "<label>" { arguments }
+// and components are wired together by referencing each other's exports,
+// e.g. `forward_to = [loki.write.default.receiver]`.
+// Pipeline here:
+//
+//   journal ─┐
+//            ├─► loki.write.default ─► Loki on monitor (:3100)
+//   docker ──┘   (adds host="{{ inventory_hostname }}")
+//
+// Debug UI (component graph, health, live data): bound to 127.0.0.1:12345.
+//   ssh -L 12345:127.0.0.1:12345 {{ ansible_user }}@{{ ansible_host }}  →  http://localhost:12345
+//
+// Label policy (keep cardinality low): host, job, unit, level, container,
+// compose_project, compose_service. Everything else stays in the log line and
+// is filtered with LogQL (|= "...", | json, | logfmt).
+
+// ---------------------------------------------------------------------------
+// Output: push to Loki. Every stream gets the `host` label.
+// If Loki is down, Alloy retries with backoff (0.5s doubling up to 5m) and
+// keeps the batch in memory meanwhile; journal/docker sources keep read
+// positions on disk, so an Alloy restart resumes where it left off.
+// ---------------------------------------------------------------------------
+loki.write "default" {
+  endpoint {
+    url = "{{ alloy_loki_url }}"
+    // Default 10 retries ≈ 8.5 min, then the batch is DROPPED silently.
+    // {{ alloy_max_backoff_retries }} retries ≈ {{ ((511 + (alloy_max_backoff_retries - 10) * 300) / 60) | round | int }} min: survives a monitor reboot or
+    // Loki maintenance, but still gives up eventually on a batch Loki keeps
+    // rejecting with 5xx (instead of wedging the queue forever).
+    max_backoff_retries = {{ alloy_max_backoff_retries }}
+  }
+  external_labels = {
+    host = "{{ inventory_hostname }}",
+  }
+}
+
+// ---------------------------------------------------------------------------
+// systemd journal (sshd, dockerd, kernel, cron, unattended-upgrades, ...)
+// The alloy user is in the systemd-journal group, so it can read all of it.
+// ---------------------------------------------------------------------------
+
+// Journal entries carry metadata as hidden "__journal_*" labels. Hidden
+// labels (leading "__") are dropped before sending, so copy the useful ones
+// into real labels here.
+loki.relabel "journal" {
+  forward_to = []
+
+  // "docker.service", "ssh.service", ... (kernel messages have no unit)
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+
+  // Every SSH/Ansible login is its own unit "session-1234.scope": collapse
+  // them into one so each login doesn't create a new stream.
+  rule {
+    source_labels = ["unit"]
+    regex         = "session-[0-9]+\\.scope"
+    target_label  = "unit"
+    replacement   = "session.scope"
+  }
+
+  // Syslog priority as a word: emerg, alert, crit, error, warning, notice, info, debug
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+}
+
+loki.source.journal "system" {
+  // On first start (no saved position) read back this far.
+  max_age       = "{{ alloy_journal_max_age }}"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { job = "journal" }
+  forward_to    = [loki.write.default.receiver]
+}
+{% if monitoring_has_docker %}
+
+// ---------------------------------------------------------------------------
+// Docker container logs (stdout/stderr of every container on this host).
+// Read through the Docker API (alloy user is in the docker group), so the
+// container's logging driver must keep logs locally (json-file / local).
+// ---------------------------------------------------------------------------
+
+// Find running containers. Their metadata becomes hidden __meta_docker_* labels.
+discovery.docker "local" {
+  host = "unix:///var/run/docker.sock"
+}
+
+// Turn the hidden metadata into the few labels we want. A container that is
+// recreated gets a new ID but keeps the same name/project/service, so its
+// history stays in one place.
+discovery.relabel "docker" {
+  targets = []
+
+  // Docker reports names as "/grafana": strip the slash
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+
+  // Compose project (the compose dir, e.g. "grafana", "servarr")
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    target_label  = "compose_project"
+  }
+
+  // Compose service name inside that project (e.g. "sonarr")
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "compose_service"
+  }
+}
+
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.local.targets
+  relabel_rules = discovery.relabel.docker.rules
+  labels        = { job = "docker" }
+  forward_to    = [loki.write.default.receiver]
+}
+{% endif %}

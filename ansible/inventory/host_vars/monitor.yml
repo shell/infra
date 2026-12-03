@@ -5,6 +5,9 @@
 beszel_hub_url: http://localhost:8090
 beszel_agent_legacy_data_dir: /mnt/data/beszel_agent_data
 
+# Loki runs on this host: push locally (no LAN hairpin / UFW involvement)
+alloy_loki_url: http://127.0.0.1:3100/loki/api/v1/push
+
 firewall_rules:
   # Via Traefik (and Homarr direct checks) only
   - { route: true, from: "{{ firewall_traefik }}", port: 3000, comment: "Grafana (auth proxy)" }
@@ -16,6 +19,8 @@ firewall_rules:
   - { route: true, from: "{{ firewall_traefik }}", port: 8086, comment: "InfluxDB UI" }
   # Beszel agents on every LAN host connect in to the hub
   - { route: true, from: "{{ firewall_lan }}", port: 8090, comment: "Beszel hub" }
+  # Alloy agents on LAN hosts push logs to Loki (monitor's own Alloy uses 127.0.0.1)
+  - { route: true, from: "{{ firewall_lan }}", port: 3100, comment: "Loki pushes from Alloy agents" }
   # Prometheus (container) scrapes targets on this host's own IP. node_exporter
   # is native. The pve-exporter and Alertmanager containers share Prometheus's
   # compose network, so 192.168.10.230:<port> hairpins through docker-proxy

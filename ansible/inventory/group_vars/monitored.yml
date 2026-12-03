@@ -9,6 +9,7 @@
 monitoring_agents:
   - beszel_agent
   - node_exporter
+  - alloy
 
 # --- beszel_agent (community.beszel.agent) ---
 beszel_agent_version: v0.21.2
@@ -42,3 +43,14 @@ node_exporter_enabled_collectors:
       directory: "{{ node_exporter_textfile_dir }}"
   - filesystem:
       mount-points-exclude: "^/(dev|proc|run/credentials/.+|run/user/.+|sys|var/lib/docker/.+|var/lib/containers/storage/.+)($|/)"
+
+# --- alloy (grafana.grafana.alloy) ---
+# Log shipper: journal + Docker container logs → Loki on monitor.
+# Config: roles/monitoring_agents/templates/config.alloy.j2
+alloy_version: 1.22.0
+alloy_loki_url: http://192.168.10.230:3100/loki/api/v1/push
+# How far back to read the journal on first start (no saved position yet)
+alloy_journal_max_age: 12h
+# Push retries before a batch is dropped (backoff 0.5s→5m; 30 ≈ 1h50m of Loki
+# downtime). Alloy default is 10 ≈ 8.5 min.
+alloy_max_backoff_retries: 30
