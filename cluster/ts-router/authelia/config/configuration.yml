@@ -133,3 +133,19 @@ identity_providers:
         access_token_signed_response_alg: none
         userinfo_signed_response_alg: none
         token_endpoint_auth_method: client_secret_basic
+      # https://www.authelia.com/integration/openid-connect/clients/proxmox/
+      - client_id: proxmox_nuc
+        client_name: Proxmox NUC
+        client_secret: '$pbkdf2-sha512$310000$kkAlnLLLXkabZSwkWJPk4A$w4XC.wZvDhl1WVZzxKAInKXChoHej35owoNUY.fL/foscRtjT44RzpeSXYeMLIxIiMvTXTBNohHUiiH3mq5Llw'   # digest of the plain secret
+        public: false
+        authorization_policy: one_factor      # consider two_factor for a hypervisor
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - 'https://nuc.sf.penk.in'          # Proxmox sends back its bare origin, no path
+        scopes: [openid, profile, email, groups]
+        response_types: [code]
+        grant_types: [authorization_code]
+        access_token_signed_response_alg: none
+        userinfo_signed_response_alg: none
+        token_endpoint_auth_method: client_secret_basic
