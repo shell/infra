@@ -58,6 +58,20 @@ compactor:
   retention_enabled: true
   delete_request_store: filesystem
 
+# Log-based alerting. Rule files: cluster/monitor/loki/rules/*.yml, mounted at
+# /etc/loki/rules/fake/ ("fake" = the single tenant when auth_enabled is false).
+# Alerts go to the Alertmanager of the prometheus stack (joined to the
+# `monitoring` network) → Telegram.
+ruler:
+  storage:
+    type: local
+    local:
+      directory: /etc/loki/rules
+  rule_path: /loki/ruler-scratch
+  alertmanager_url: http://alertmanager:9093
+  enable_api: true          # GET /loki/api/v1/rules, /prometheus/api/v1/alerts
+  evaluation_interval: 1m
+
 # Don't phone home to Grafana Labs
 analytics:
   reporting_enabled: false

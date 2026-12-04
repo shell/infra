@@ -1,0 +1,115 @@
+# Log-based alert rules, evaluated by Loki's ruler (cluster/monitor/loki/config/loki.yml)
+# and sent to the same Alertmanager → Telegram as the Prometheus rules.
+#
+# Only things metrics can't see. Already covered by Prometheus
+# (prometheus/rules/host.yml): units stuck in `failed`, OOM kills, filesystem
+# device errors, missing targets.
+#
+# Log alerts are events, not states: each rule counts matching lines over a
+# window, fires immediately (`for: 0m`) and resolves once the window has passed
+# without new matches. Labels must stay low-cardinality: group by host + an
+# extracted unit name, never by the raw line.
+#
+# Test a rule's expr in Grafana Explore (Loki datasource, Code mode) first.
+# Validate after editing:  curl -s http://192.168.10.230:3100/loki/api/v1/rules
+
+groups:
+  - name: systemd
+    interval: 1m
+    rules:
+      # Catches units that fail and get restarted/cleaned up before the
+      # `failed` state is ever scraped — e.g. a daemon broken by a package
+      # upgrade that keeps dying on start.
+      - alert: SystemdUnitFailedLog
+        expr: |
+          sum by (host, failed_unit, result) (
+            count_over_time(
+              {job="journal"} |= "Failed with result"
+                | regexp `^(?P<failed_unit>\S+\.(service|socket|timer|mount|path)): Failed with result '(?P<result>[^']+)'`
+              [10m]
+            )
+          ) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Systemd unit failed'
+          description: '{{ $labels.failed_unit }} failed ({{ $labels.result }})'
+
+      # Restart=always/on-failure units crash-looping. They never stay
+      # `failed`, so the metric rule can't see them.
+      - alert: SystemdUnitRestartLoop
+        expr: |
+          sum by (host, restarted_unit) (
+            count_over_time(
+              {job="journal"} |= "Scheduled restart job"
+                | regexp `^(?P<restarted_unit>\S+): Scheduled restart job`
+              [15m]
+            )
+          ) >= 3
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Systemd unit restart loop'
+          description: '{{ $labels.restarted_unit }} restarted {{ printf "%.0f" $value }}× in 15m'
+
+      # Something a unit needs didn't come up (mount, network, another
+      # service), so the unit was never started at all — nothing "fails".
+      - alert: SystemdDependencyFailed
+        expr: |
+          sum by (host, blocked_unit) (
+            count_over_time(
+              {job="journal"} |= "Dependency failed for"
+                | regexp `Dependency failed for (?P<blocked_unit>.+?)\.?$`
+              [10m]
+            )
+          ) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Systemd dependency failed'
+          description: '{{ $labels.blocked_unit }} was not started: a dependency failed'
+
+  - name: kernel
+    interval: 1m
+    rules:
+      # Disk / filesystem trouble reported by the kernel. "Shutdown timeout set"
+      # is an informational nvme line on pve-nuc, not an error.
+      - alert: KernelStorageError
+        expr: |
+          sum by (host) (
+            count_over_time(
+              {job="journal"}
+                |~ `(?i)(I/O error|Buffer I/O error|EXT4-fs error|XFS \(.*\): .*error|blk_update_request|critical medium error|nvme\d+: (controller is down|resetting controller|I/O \d+ .*timeout))`
+                !~ `Shutdown timeout set`
+              [10m]
+            )
+          ) > 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Kernel storage errors'
+          description: '{{ printf "%.0f" $value }} disk/filesystem error line(s) in the kernel log in 10m'
+
+  - name: ssh
+    interval: 1m
+    rules:
+      # Bursts of bad logins on LAN hosts (17 single lines on pve-nuc in 30 days,
+      # so a burst means a script or a compromised device).
+      - alert: SshLoginFailureBurst
+        expr: |
+          sum by (host) (
+            count_over_time(
+              {job="journal"} |~ `Failed password|Invalid user|authentication failure`
+              [10m]
+            )
+          ) > 10
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'SSH login failures'
+          description: '{{ printf "%.0f" $value }} failed SSH logins in 10m'

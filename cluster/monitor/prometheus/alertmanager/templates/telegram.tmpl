@@ -20,9 +20,11 @@
 
 {{- end }}
 
-{{/* Most specific "where" available: host, then Traefik service, then raw instance */}}
+{{/* Most specific "where" available: host, then Traefik service, then raw instance.
+     `host` comes from Loki log alerts (cluster/monitor/loki/rules). */}}
 {{ define "telegram.target" -}}
 {{ if .Labels.hostname }}{{ .Labels.hostname | html }}
+{{- else if .Labels.host }}{{ .Labels.host | html }}
 {{- else if .Labels.nodename }}{{ .Labels.nodename | html }}
 {{- else if .Labels.service }}{{ .Labels.service | html }}
 {{- else }}{{ .Labels.instance | html }}{{ end }}

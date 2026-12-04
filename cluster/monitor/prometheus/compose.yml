@@ -56,6 +56,10 @@ services:
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
       # Alert times in Telegram (templates/telegram.tmpl uses .StartsAt.Local)
       - TZ=America/New_York
+    networks:
+      - default
+      # Loki's ruler sends log-based alerts to http://alertmanager:9093
+      - monitoring
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
