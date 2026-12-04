@@ -31,6 +31,26 @@ datasources:
   secureJsonData:
     token: $INFLUXDB_TOKEN
 
+# Same bucket, queried with InfluxQL instead of Flux, for older dashboards
+# written in InfluxQL (proxmox-influx-overview / proxmox-influx-vm, grafana.com
+# 22482 / 22484). scripts/add-grafana-dashboard.sh picks this one for dashboards
+# whose queries are InfluxQL. InfluxDB 2 maps every bucket
+# to a v1 database of the same name automatically (virtual DBRP), so "proxmox"
+# works without any setup on the InfluxDB side. Same read-only token.
+- name: InfluxDB (Proxmox, InfluxQL)
+  uid: influxdb-proxmox-influxql
+  type: influxdb
+  url: http://influxdb:8086
+  access: proxy
+  editable: false
+  jsonData:
+    version: InfluxQL
+    dbName: proxmox
+    httpMode: GET
+    httpHeaderName1: Authorization
+  secureJsonData:
+    httpHeaderValue1: Token $INFLUXDB_TOKEN
+
 - name: dell-optiplex (k8s)
   uid: prometheus-k8s
   type: prometheus
