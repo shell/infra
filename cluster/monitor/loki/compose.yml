@@ -18,6 +18,9 @@ services:
     volumes:
       # Directory, not the single file (see grafana/compose.yml)
       - ./config:/etc/loki:ro
+      # Alert rules, tenant "fake" (auth disabled). Own dir: /etc/loki is the
+      # read-only config mount, and Loki must not need to create anything there.
+      - ./rules:/etc/loki-rules/fake:ro
       - /mnt/data/loki:/loki
     networks:
       - monitoring
