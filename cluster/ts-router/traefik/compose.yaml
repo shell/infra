@@ -25,7 +25,8 @@ services:
       - /home/vlad/traefik/data/traefik.yml:/traefik.yml:ro
       - /home/vlad/traefik/data/acme.json:/acme.json
       - /home/vlad/traefik/data/config.yml:/config.yml:ro
-      - /home/vlad/traefik/logs:/var/log/traefik
+      # Access log; dir created root:adm by deploy.yml (compose_data_dirs), read by Alloy
+      - /var/log/traefik:/var/log/traefik
     # Probes the metrics entrypoint: proves Traefik's server is up and serving
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8888/metrics"]

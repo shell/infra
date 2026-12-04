@@ -8,3 +8,8 @@ tailscale_config:
 # traffic allowed (tailscale0 -> LAN/internet). Enable once the other hosts are
 # verified, with console/JetKVM access at hand.
 firewall_enabled: false
+
+# Alloy: ship Traefik's JSON access log (cluster/ts-router/traefik). Query
+# strings are stripped in config.alloy.j2 before reaching Loki.
+alloy_file_sources:
+  - { path: /var/log/traefik/access.log, job: traefik-access }

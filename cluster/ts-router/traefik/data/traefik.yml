@@ -1,11 +1,18 @@
 api:
   dashboard: true
   debug: true
+# Every request, as JSON, shipped to Loki by Alloy on ts-router
+# ({job="traefik-access"}; query strings stripped there). Host dir
+# /var/log/traefik, rotated daily / kept 180 days (../logrotate.conf).
+# No bufferingSize: it holds lines until N pile up (minutes at night).
 accessLog:
   filePath: "/var/log/traefik/access.log"
-  filters:
-    statusCodes:
-      - "400-499"
+  format: json
+  fields:
+    defaultMode: keep
+    headers:
+      # No request/response headers (cookies, auth tokens) in the log
+      defaultMode: drop
 entryPoints:
   http:
     address: ":80"

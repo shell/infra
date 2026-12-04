@@ -125,3 +125,55 @@ loki.source.docker "containers" {
   forward_to    = [loki.write.default.receiver]
 }
 {% endif %}
+{% for src in alloy_file_sources %}
+{% set name = 'file_' ~ (src.job | regex_replace('[^A-Za-z0-9]', '_')) %}
+
+// ---------------------------------------------------------------------------
+// Log file: {{ src.path }} → job="{{ src.job }}"
+// (alloy_file_sources in host_vars; the alloy user must be able to read it,
+// e.g. via the adm group for files under /var/log)
+// ---------------------------------------------------------------------------
+
+// Expand the path/glob into targets; __path__ tells loki.source.file what to tail.
+local.file_match "{{ name }}" {
+  path_targets = [{
+    __path__ = "{{ src.path }}",
+    job      = "{{ src.job }}",
+  }]
+}
+
+// Tail the file(s). Read position is saved on disk, so restarts resume, and
+// logrotate (rename + new file) is followed.
+loki.source.file "{{ name }}" {
+  targets    = local.file_match.{{ name }}.targets
+  forward_to = [loki.process.{{ name }}.receiver]
+}
+
+loki.process "{{ name }}" {
+  // loki.source.file adds a `filename` label; drop it (label policy)
+  stage.label_drop {
+    values = ["filename"]
+  }
+{% if src.job == 'traefik-access' %}
+
+  // Traefik JSON access log: use the request start time as the entry time
+  // (not the moment Alloy read the line).
+  stage.json {
+    expressions = { start_utc = "StartUTC" }
+  }
+  stage.timestamp {
+    source = "start_utc"
+    format = "RFC3339Nano"
+  }
+
+  // Strip query strings (?api_key=..., tokens) before anything reaches Loki.
+  // The capture group (the "?..." part) is replaced with nothing.
+  stage.replace {
+    expression = "\"(?:RequestPath|ServiceURL)\":\"[^\"?]*(\\?[^\"]*)\""
+    replace    = ""
+  }
+{% endif %}
+
+  forward_to = [loki.write.default.receiver]
+}
+{% endfor %}

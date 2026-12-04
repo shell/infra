@@ -54,3 +54,6 @@ alloy_journal_max_age: 12h
 # Push retries before a batch is dropped (backoff 0.5s→5m; 30 ≈ 1h50m of Loki
 # downtime). Alloy default is 10 ≈ 8.5 min.
 alloy_max_backoff_retries: 30
+# Extra log files to ship: [{ path: <file or glob>, job: <job label> }].
+# Set per host in host_vars (e.g. ts-router: Traefik access log).
+alloy_file_sources: []

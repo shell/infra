@@ -70,6 +70,44 @@
       loop: "{{ deploy_dirs }}"
       register: compose_files
 
+    # Convention: a logrotate.conf next to a compose file is installed as
+    # /etc/logrotate.d/<compose dir> (e.g. traefik's access log).
+    - name: Find logrotate configs
+      ansible.builtin.stat:
+        path: "{{ base_path }}/{{ item }}/logrotate.conf"
+      loop: "{{ deploy_dirs }}"
+      register: _logrotate_confs
+
+    # Minimal Ubuntu installs (ts-router) ship without logrotate/cron at all
+    - name: Ensure logrotate is installed and its daily timer runs
+      when: _logrotate_confs.results | selectattr('stat.exists') | list | length > 0
+      become: true
+      block:
+        - name: Install logrotate package
+          ansible.builtin.apt:
+            name: logrotate
+            state: present
+
+        - name: Enable logrotate timer
+          ansible.builtin.systemd:
+            name: logrotate.timer
+            enabled: true
+            state: started
+
+    - name: Install logrotate configs
+      ansible.builtin.copy:
+        src: "{{ item.stat.path }}"
+        dest: "/etc/logrotate.d/{{ item.item | basename }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      loop: "{{ _logrotate_confs.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: item.stat.exists | default(false)
+
     - name: Check for encrypted .env files
       ansible.builtin.stat:
         path: "{{ source_base }}/{{ item }}/.env.enc"
