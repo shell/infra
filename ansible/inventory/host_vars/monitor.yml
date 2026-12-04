@@ -8,6 +8,12 @@ beszel_agent_legacy_data_dir: /mnt/data/beszel_agent_data
 # Loki runs on this host: push locally (no LAN hairpin / UFW involvement)
 alloy_loki_url: http://127.0.0.1:3100/loki/api/v1/push
 
+# Hosts allowed to push to Loki (:3100): every `monitored` host except this one
+# (monitor's own Alloy pushes to 127.0.0.1; Grafana reads over the Docker
+# network). Loki has no auth, so anything that can reach 3100 can READ all logs.
+# Tailnet clients still get in via ts-router's SNAT (project: SNAT off).
+loki_push_sources: "{{ groups['monitored'] | difference([inventory_hostname]) | map('extract', hostvars, 'ansible_host') | sort }}"
+
 firewall_rules:
   # Via Traefik (and Homarr direct checks) only
   - { route: true, from: "{{ firewall_traefik }}", port: 3000, comment: "Grafana (auth proxy)" }
@@ -19,8 +25,8 @@ firewall_rules:
   - { route: true, from: "{{ firewall_traefik }}", port: 8086, comment: "InfluxDB UI" }
   # Beszel agents on every LAN host connect in to the hub
   - { route: true, from: "{{ firewall_lan }}", port: 8090, comment: "Beszel hub" }
-  # Alloy agents on LAN hosts push logs to Loki (monitor's own Alloy uses 127.0.0.1)
-  - { route: true, from: "{{ firewall_lan }}", port: 3100, comment: "Loki pushes from Alloy agents" }
+  # Loki has no auth: only hosts running Alloy may reach it (see loki_push_sources)
+  - { route: true, from: "{{ loki_push_sources }}", port: 3100, comment: "Loki pushes from Alloy agents" }
   # Prometheus (container) scrapes targets on this host's own IP. node_exporter
   # is native. The pve-exporter and Alertmanager containers share Prometheus's
   # compose network, so 192.168.10.230:<port> hairpins through docker-proxy
