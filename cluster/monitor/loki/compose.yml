@@ -16,7 +16,8 @@ services:
     # No healthcheck: the image is distroless (no shell/wget/curl). Readiness:
     # curl http://192.168.10.230:3100/ready
     volumes:
-      - ./config/loki.yml:/etc/loki/loki.yml:ro
+      # Directory, not the single file (see grafana/compose.yml)
+      - ./config:/etc/loki:ro
       - /mnt/data/loki:/loki
     networks:
       - monitoring

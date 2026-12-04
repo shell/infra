@@ -218,7 +218,7 @@ sops --decrypt cluster/path/to/.env.enc
 
 ## Grafana Dashboards
 
-Dashboards are provisioned from JSON files in `cluster/monitor/grafana/config/dashboards/` (see `config/dashboards.yml`), so they're version-controlled and survive redeploys instead of only living in the gitignored `data/` sqlite DB.
+Dashboards are provisioned from JSON files in `cluster/monitor/grafana/config/provisioning/dashboards/json/` (see `provisioning/dashboards/dashboards.yml`), so they're version-controlled and survive redeploys instead of only living in the gitignored `data/` sqlite DB.
 
 ```bash
 # Add a new community dashboard (find IDs at https://grafana.com/grafana/dashboards/)
@@ -228,7 +228,7 @@ Dashboards are provisioned from JSON files in `cluster/monitor/grafana/config/da
 ./scripts/add-grafana-dashboard.sh --update <existing-name>
 ```
 
-The script rewrites any `${DS_PROMETHEUS}` / `${ds_prometheus}` placeholder to the fixed `prometheus` datasource uid (see `config/datasource.yml`), since that placeholder is only resolved by Grafana's UI import flow, not file-based provisioning. After running it, `git add` the new/updated file and deploy as usual.
+The script rewrites any `${DS_PROMETHEUS}` / `${ds_prometheus}` placeholder to the fixed `prometheus` datasource uid (see `config/provisioning/datasources/datasource.yml`), since that placeholder is only resolved by Grafana's UI import flow, not file-based provisioning. After running it, `git add` the new/updated file and deploy as usual.
 
 ## SSH Setup
 

@@ -1,6 +1,6 @@
 # InfluxDB 2 — Proxmox pushes host/VM/storage metrics here (Datacenter → Metric
 # Server, managed by ansible/playbooks/proxmox-metrics.yml); Grafana reads them
-# with Flux (config/dashboards/proxmox-flux.json).
+# with Flux (grafana/config/provisioning/dashboards/json/proxmox-flux.json).
 # Web UI: https://influxdb.sf.penk.in (Traefik + Authelia).
 #
 # DOCKER_INFLUXDB_INIT_* only apply when ./data is empty (first start). Rotating

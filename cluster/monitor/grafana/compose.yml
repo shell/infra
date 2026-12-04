@@ -17,7 +17,7 @@ services:
       # Only applies on first DB init; deploy.yml resets it on existing installs
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set in .env.enc}
       - GF_SERVER_ROOT_URL=https://grafana.sf.penk.in
-      # Read by config/datasource.yml (InfluxDB datasource)
+      # Read by config/provisioning/datasources/datasource.yml (InfluxDB datasource)
       - INFLUXDB_TOKEN=${GRAFANA_INFLUXDB_TOKEN:?set in .env.enc}
       - GF_AUTH_PROXY_HEADER_NAME=Remote-User
       - GF_AUTH_PROXY_HEADER_PROPERTY=username
@@ -41,9 +41,11 @@ services:
       - GF_AUTH_DISABLE_LOGIN_FORM=true
       - GF_AUTH_OAUTH_AUTO_LOGIN=true
     volumes:
-      - ./config/datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml
-      - ./config/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml
-      - ./config/dashboards:/etc/grafana/provisioning/dashboards/json
+      # Whole directory, not single files: a single-file bind mount pins the
+      # file's inode, so a redeployed (replaced) file stays invisible to the
+      # container. Grafana only reads provisioning at startup; deploy.yml
+      # recreates the stack when its files change.
+      - ./config/provisioning:/etc/grafana/provisioning:ro
       - ./data:/var/lib/grafana
     networks:
       - monitoring

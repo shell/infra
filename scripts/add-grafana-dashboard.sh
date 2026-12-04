@@ -12,7 +12,7 @@
 #   (find dashboard IDs at https://grafana.com/grafana/dashboards/)
 set -e
 
-DEST_DIR="$(dirname "$0")/../cluster/monitor/grafana/config/dashboards"
+DEST_DIR="$(dirname "$0")/../cluster/monitor/grafana/config/provisioning/dashboards/json"
 
 if [ "$1" = "--update" ]; then
     NAME="${2%.json}"
@@ -56,7 +56,7 @@ curl -sf "https://grafana.com/api/dashboards/$DASHBOARD_ID/revisions/$REVISION/d
 
 # Dashboards exported with "${DS_*}" input placeholders only get resolved by
 # Grafana's UI import flow, not file-based provisioning - rewrite them to point
-# straight at our fixed datasource uids (see config/datasource.yml), chosen by
+# straight at our fixed datasource uids (see config/provisioning/datasources/datasource.yml), chosen by
 # the input's plugin type. Datasource-picker variables get the same default.
 python3 - "$DEST_FILE" <<'PY'
 import json, re, sys

@@ -150,14 +150,62 @@
       loop_control:
         label: "{{ item.path }}"
 
+    # Recreate a stack when any of its files changed. `compose up` alone only
+    # notices compose.yml/.env changes; edited config files (Grafana
+    # provisioning, Loki/Traefik config, decrypted secret files) would otherwise
+    # keep running stale until a manual restart. Fingerprint = git blob hashes
+    # of the stack's tracked files (incl. .env.enc / *.secret.yml.enc), stored
+    # on the host after a successful deploy. A host with no fingerprint yet is
+    # only seeded (no forced restart).
+    - name: Fingerprint stack sources
+      ansible.builtin.shell: |
+        set -euo pipefail
+        cd "{{ source_base }}/{{ item }}"
+        git ls-files -z -- . | while IFS= read -r -d '' f; do
+          if [ -f "$f" ]; then printf '%s %s\n' "$f" "$(git hash-object -- "$f")"; fi
+        done | git hash-object --stdin
+      args:
+        executable: /bin/bash
+      loop: "{{ deploy_dirs }}"
+      register: _stack_fp_new
+      delegate_to: localhost
+      changed_when: false
+      check_mode: false
+
+    - name: Read deployed stack fingerprints
+      ansible.builtin.command: cat "{{ base_path }}/{{ item }}/.deploy-fingerprint"
+      loop: "{{ deploy_dirs }}"
+      register: _stack_fp_old
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Map stack fingerprints
+      ansible.builtin.set_fact:
+        # dir -> fingerprint; old only for stacks that have one recorded
+        _fp_old: "{{ dict(_fp_ok | map(attribute='item') | zip(_fp_ok | map(attribute='stdout'))) }}"
+        _fp_new: "{{ dict(_stack_fp_new.results | map(attribute='item') | zip(_stack_fp_new.results | map(attribute='stdout'))) }}"
+      vars:
+        _fp_ok: "{{ _stack_fp_old.results | selectattr('rc', 'equalto', 0) | list }}"
+
     - name: Deploy services with docker compose
       ansible.builtin.shell: |
         cd "{{ base_path }}/{{ item.item }}"
-        docker compose up -d --remove-orphans 2>&1
+        docker compose up -d --remove-orphans {{ '--force-recreate' if (item.item in _fp_old and _fp_old[item.item] != _fp_new[item.item]) else '' }} 2>&1
       loop: "{{ found_compose_files.results }}"
       when: item.files | length > 0
       register: deploy_result
       changed_when: "'Started' in deploy_result.stdout or 'Recreated' in deploy_result.stdout or 'Removed' in deploy_result.stdout"
+
+    - name: Record deployed stack fingerprints
+      ansible.builtin.copy:
+        content: "{{ _fp_new[item.item.item] }}\n"
+        dest: "{{ base_path }}/{{ item.item.item }}/.deploy-fingerprint"
+        mode: "0644"
+      loop: "{{ deploy_result.results }}"
+      loop_control:
+        label: "{{ item.item.item }}"
+      when: item is not skipped and item.rc | default(1) == 0
 
     - name: Ensure configured users have Grafana Admin role
       when: "'grafana' in deploy_dirs"
