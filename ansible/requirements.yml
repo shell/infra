@@ -15,5 +15,7 @@ collections:
   # CI only reinstalls when this file's hash changes (see workflows).
   - name: community.general
     version: 14.0.1
+  # >= 2.x required: 1.5.4's synchronize breaks on ansible-core 2.19+
+  # ("'Connection' object has no attribute '_new_stdin'"); runner has 2.20.
   - name: ansible.posix
-    version: 1.5.4
+    version: 2.2.2
