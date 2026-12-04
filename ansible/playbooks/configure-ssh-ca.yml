@@ -37,14 +37,25 @@
         mode: '0644'
       notify: Restart sshd
 
+    # Drop-in, not a line in /etc/ssh/sshd_config: release upgrades replace
+    # that file with the package default (happened 2026-11-30 on monitor and
+    # servarr → CI's CA-signed key was rejected). sshd_config.d/*.conf is
+    # Included at the top, and sshd uses the first value it sees, so this
+    # also beats cloud-init drop-ins (50-*, 60-*).
     - name: Configure sshd to trust CA
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: '^#?TrustedUserCAKeys'
-        line: "TrustedUserCAKeys {{ ca_public_key_dest }}"
-        state: present
-        validate: '/usr/sbin/sshd -t -f %s'
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/10-ssh-ca.conf
+        content: |
+          # Managed by Ansible (playbooks/configure-ssh-ca.yml)
+          TrustedUserCAKeys {{ ca_public_key_dest }}
+        owner: root
+        group: root
+        mode: '0644'
       notify: Restart sshd
+
+    - name: Validate full sshd config
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
 
   handlers:
     - name: Restart sshd
