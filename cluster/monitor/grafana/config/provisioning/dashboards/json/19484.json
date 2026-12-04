@@ -2211,7 +2211,7 @@
   },
   "timezone": "browser",
   "title": "Proxmox - General",
-  "uid": "Dp7Cd57Zza",
+  "uid": "proxmox-general",
   "version": 28,
   "weekStart": "monday"
 }
