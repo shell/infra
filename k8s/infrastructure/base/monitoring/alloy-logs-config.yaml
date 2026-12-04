@@ -1,0 +1,173 @@
+# Alloy pipeline for k8s pod logs + events → Loki on monitor.
+# Mounted by the alloy-logs HelmRelease (alloy.configMap.name/key); the chart's
+# config-reloader sidecar reloads Alloy when this changes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alloy-logs-config
+  namespace: monitoring
+data:
+  config.alloy: |
+    // Grafana Alloy — Kubernetes logs for cluster dell-optiplex
+    // Managed by Flux: k8s/infrastructure/base/monitoring/alloy-logs-config.yaml
+    // Design: docs/superpowers/specs/2026-12-04-k8s-logs-to-loki-design.md
+    //
+    // Pipeline:
+    //
+    //   discovery.kubernetes ─► discovery.relabel ─► loki.source.kubernetes ─► loki.process ─┐
+    //   (every pod/container)   (pick labels)        (tail logs via API)       (pod → metadata) ├─► loki.write ─► Loki on monitor
+    //   loki.source.kubernetes_events ──────────────────────────────────────────────────────────┘
+    //
+    // Debug UI: kubectl -n monitoring port-forward alloy-logs-0 12345  →  http://localhost:12345
+    //
+    // Labels (keep few): cluster, job, namespace, app, container, node.
+    // The pod name changes on every rollout, so it is NOT a label: it is attached
+    // to each line as structured metadata (filter with  | pod="...").
+
+    // ---------------------------------------------------------------------------
+    // Output: Loki on monitor. Same retry budget as the host agents.
+    // ---------------------------------------------------------------------------
+    loki.write "monitor" {
+      endpoint {
+        url = "http://192.168.10.230:3100/loki/api/v1/push"
+        // Default 10 retries ≈ 8.5 min, then the batch is dropped. 30 ≈ 109 min.
+        max_backoff_retries = 30
+      }
+      external_labels = {
+        cluster = "dell-optiplex",
+      }
+    }
+
+    // ---------------------------------------------------------------------------
+    // Pod logs
+    // ---------------------------------------------------------------------------
+
+    // Every container of every pod in the cluster becomes a target, with its
+    // metadata as hidden __meta_kubernetes_* labels.
+    discovery.kubernetes "pods" {
+      role = "pod"
+    }
+
+    discovery.relabel "pods" {
+      targets = discovery.kubernetes.pods.targets
+
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_name"]
+        target_label  = "container"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_node_name"]
+        target_label  = "node"
+      }
+
+      // Owning controller name, with generated suffixes stripped so it stays
+      // stable across rollouts / CronJob runs:
+      //   ReplicaSet coredns-6dc87b5c58     → coredns
+      //   Job        filesystem-trim-29939280 → filesystem-trim
+      rule {
+        source_labels = ["__meta_kubernetes_pod_controller_name"]
+        target_label  = "__tmp_controller"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_controller_kind", "__meta_kubernetes_pod_controller_name"]
+        separator     = ";"
+        regex         = "ReplicaSet;(.+)-[a-z0-9]{5,10}"
+        target_label  = "__tmp_controller"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_controller_kind", "__meta_kubernetes_pod_controller_name"]
+        separator     = ";"
+        regex         = "Job;(.+)-[0-9]{8,}"
+        target_label  = "__tmp_controller"
+      }
+
+      // app = first non-empty of:
+      //   app.kubernetes.io/name, app, k8s-app (CoreDNS: kube-dns),
+      //   longhorn.io/component (Longhorn engine-image / instance-manager pods),
+      //   the controller name from above.
+      rule {
+        source_labels = [
+          "__meta_kubernetes_pod_label_app_kubernetes_io_name",
+          "__meta_kubernetes_pod_label_app",
+          "__meta_kubernetes_pod_label_k8s_app",
+          "__meta_kubernetes_pod_label_longhorn_io_component",
+          "__tmp_controller",
+        ]
+        separator    = ";"
+        regex        = ";*([^;]+).*"
+        target_label = "app"
+      }
+
+      // Bare pod (no labels, no owner): fall back to the container name.
+      rule {
+        source_labels = ["app", "__meta_kubernetes_pod_container_name"]
+        separator     = ";"
+        regex         = ";(.+)"
+        target_label  = "app"
+      }
+
+      // Temporary: moved into structured metadata by loki.process below.
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+
+      rule {
+        target_label = "job"
+        replacement  = "k8s-pods"
+      }
+    }
+
+    // Tails each container's log through the Kubernetes API (kubelet), so no
+    // host mounts are needed. Read positions live in the storage path (PVC).
+    loki.source.kubernetes "pods" {
+      targets    = discovery.relabel.pods.output
+      forward_to = [loki.process.pods.receiver]
+    }
+
+    loki.process "pods" {
+      forward_to = [loki.write.monitor.receiver]
+
+      // Move the pod label into structured metadata: still searchable and shown
+      // in Grafana, but no new stream per pod name.
+      stage.structured_metadata {
+        regex = "^pod$"
+      }
+
+      // loki.source.kubernetes adds instance="<namespace>/<pod>:<container>",
+      // one value per pod (changes every rollout). Redundant with namespace +
+      // container + pod metadata, so drop it.
+      stage.label_drop {
+        values = ["instance"]
+      }
+    }
+
+    // ---------------------------------------------------------------------------
+    // Kubernetes events (OOMKilling, BackOff, Evicted, FailedScheduling, Flux ...)
+    // The cluster only keeps events ~1h; Loki keeps them 180 days.
+    // Labels: job, namespace. Event details are logfmt in the line:
+    //   {job="k8s-events"} | logfmt | type="Warning"
+    // ---------------------------------------------------------------------------
+    loki.source.kubernetes_events "events" {
+      job_name   = "k8s-events"
+      log_format = "logfmt"
+      forward_to = [loki.process.events.receiver]
+    }
+
+    loki.process "events" {
+      forward_to = [loki.write.monitor.receiver]
+
+      // The component adds instance="loki.source.kubernetes_events.events"; drop
+      // it so the label set matches the pod streams.
+      stage.label_drop {
+        values = ["instance"]
+      }
+    }

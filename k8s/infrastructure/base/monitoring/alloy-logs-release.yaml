@@ -1,0 +1,84 @@
+# Grafana Alloy: ships pod logs + Kubernetes events to Loki on monitor
+# (192.168.10.230:3100). One replica: loki.source.kubernetes reads logs via
+# the API, and events must be collected exactly once. Config: alloy-logs-config.yaml.
+# Design: docs/superpowers/specs/2026-12-04-k8s-logs-to-loki-design.md
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: alloy-logs
+  namespace: monitoring
+spec:
+  interval: 1h
+  releaseName: alloy-logs
+  targetNamespace: monitoring
+  chart:
+    spec:
+      chart: alloy
+      version: "1.16.0"
+      sourceRef:
+        kind: HelmRepository
+        name: grafana
+        namespace: monitoring
+  values:
+    # Reads logs/events via the API only: no host access, so run unprivileged
+    # (passes PodSecurity "restricted"). 473 = the image's alloy user; fsGroup
+    # makes the PVC writable for it.
+    global:
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 473
+        runAsGroup: 473
+        fsGroup: 473
+        seccompProfile:
+          type: RuntimeDefault
+    # No PodLogs CRD needed (plain loki.source.kubernetes)
+    crds:
+      create: false
+    alloy:
+      configMap:
+        create: false
+        name: alloy-logs-config
+        key: config.alloy
+      # Read positions persist on the PVC below, so a restart doesn't re-send
+      # history still retained by kubelet.
+      storagePath: /var/lib/alloy
+      mounts:
+        extra:
+          - name: storage
+            mountPath: /var/lib/alloy
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+    controller:
+      type: statefulset
+      replicas: 1
+      volumeClaimTemplates:
+        - metadata:
+            name: storage
+          spec:
+            accessModes: ["ReadWriteOnce"]
+            storageClassName: longhorn
+            resources:
+              requests:
+                storage: 1Gi
+    # Least privilege: only what loki.source.kubernetes(+_events) and
+    # discovery.kubernetes (role=pod) need. The chart default also grants
+    # cluster-wide read on secrets/configmaps, which this doesn't use.
+    # Both lists end up in one ClusterRole. Keep both non-empty: the chart
+    # concatenates them, and an empty list renders a stray "[]" (invalid YAML).
+    rbac:
+      rules:
+        - apiGroups: [""]
+          resources: ["pods", "pods/log", "namespaces"]
+          verbs: ["get", "list", "watch"]
+      clusterRules:
+        - apiGroups: [""]
+          resources: ["events"]
+          verbs: ["get", "list", "watch"]

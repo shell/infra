@@ -8,3 +8,6 @@ resources:
   - kube-state-metrics-release.yaml
   - node-exporter-release.yaml
   - beszel-agent-daemonset.yaml
+  - repository-grafana.yaml
+  - alloy-logs-config.yaml
+  - alloy-logs-release.yaml
