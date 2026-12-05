@@ -1,9 +1,13 @@
 services:
   prometheus:
-    image: prom/prometheus:v2.55.1
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     container_name: prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
+      # Explicit: TSDB has always lived in /prometheus/data (the old relative
+      # default "data/" under WORKDIR /prometheus). Rollback target: v2.55.1,
+      # the last v2 that can read v3-written blocks.
+      - '--storage.tsdb.path=/prometheus/data'
     ports:
       - 9090:9090
     user: "1000:1000"
