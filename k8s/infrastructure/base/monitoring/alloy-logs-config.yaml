@@ -148,6 +148,15 @@ data:
       stage.label_drop {
         values = ["instance"]
       }
+
+      // Known noise we can't fix on our side. Dropped lines are counted in
+      // loki_process_dropped_lines_total{reason="..."} on the Alloy debug/metrics endpoint.
+      //   longhorn-manager still uses the core v1 Endpoints API, so client-go
+      //   warns on every call (~30/h). Remove once a Longhorn upgrade stops it.
+      stage.drop {
+        expression          = "Warning: v1 Endpoints is deprecated in v1\\.33\\+"
+        drop_counter_reason = "k8s_endpoints_deprecation"
+      }
     }
 
     // ---------------------------------------------------------------------------
