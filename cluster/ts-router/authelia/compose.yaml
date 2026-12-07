@@ -1,7 +1,7 @@
 services:
   authelia:
     container_name: authelia
-    image: authelia/authelia:4.39.20
+    image: authelia/authelia:4.39.28
     restart: unless-stopped
     command: ["authelia", "--config=/config/configuration.yml,/config/secrets.secret.yml"]
     ports:
