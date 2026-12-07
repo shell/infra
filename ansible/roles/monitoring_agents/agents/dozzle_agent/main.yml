@@ -1,0 +1,29 @@
+---
+# Dozzle agent: streams this host's container logs to the Dozzle hub on
+# monitor (cluster/monitor/dozzle). Runs as a container (Dozzle ships no
+# native binary) via community.docker.docker_container.
+#
+# Skipped on hosts without Docker and on the hub host (the hub reads its own
+# socket). The agent has no auth beyond Dozzle's built-in mTLS cert, which is
+# public, so UFW limits the agent port to the hub (firewall_common_rules in
+# group_vars/docker_hosts.yml).
+#
+# New host: also add it to DOZZLE_REMOTE_AGENT in cluster/monitor/dozzle/compose.yml.
+
+- name: dozzle_agent | Run container
+  community.docker.docker_container:
+    name: dozzle-agent
+    image: "amir20/dozzle:{{ dozzle_version }}"
+    command: agent
+    restart_policy: unless-stopped
+    env:
+      # Name shown in the hub's host picker
+      DOZZLE_HOSTNAME: "{{ inventory_hostname }}"
+      DOZZLE_NO_ANALYTICS: "true"
+    published_ports:
+      - "{{ dozzle_agent_port }}:7007"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+  when:
+    - monitoring_has_docker
+    - inventory_hostname != dozzle_hub_host

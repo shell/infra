@@ -26,6 +26,7 @@ firewall_rules:
   - { route: true, from: "{{ firewall_traefik }}", port: 9090, comment: "Prometheus" }
   - { route: true, from: "{{ firewall_traefik }}", port: 9093, comment: "Alertmanager" }
   - { route: true, from: "{{ firewall_traefik }}", port: 3001, comment: "Uptime Kuma" }
+  - { route: true, from: "{{ firewall_traefik }}", port: 8080, comment: "Dozzle (auth via Authelia)" }
   # Proxmox pushes metrics (proxmox-metrics.yml); UI via Traefik
   - { route: true, from: "{{ hostvars['pve-nuc'].ansible_host }}", port: 8086, comment: "InfluxDB writes from Proxmox" }
   - { route: true, from: "{{ firewall_traefik }}", port: 8086, comment: "InfluxDB UI" }

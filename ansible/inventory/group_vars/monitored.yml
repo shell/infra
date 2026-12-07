@@ -10,6 +10,14 @@ monitoring_agents:
   - beszel_agent
   - node_exporter
   - alloy
+  - dozzle_agent
+
+# --- dozzle_agent (roles/monitoring_agents/agents/dozzle_agent) ---
+# Keep in step with the hub image in cluster/monitor/dozzle/compose.yml
+dozzle_version: v11.6.1
+dozzle_agent_port: 7007
+# Runs the hub (reads its own Docker socket, so gets no agent)
+dozzle_hub_host: monitor
 
 # --- beszel_agent (community.beszel.agent) ---
 beszel_agent_version: v0.21.2

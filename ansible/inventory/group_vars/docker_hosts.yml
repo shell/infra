@@ -47,6 +47,7 @@ firewall_docker_nets: 172.16.0.0/12
 firewall_common_rules:
   - { from: ["{{ firewall_lan }}", "{{ firewall_clients }}"], port: 22, comment: "SSH" }
   - { from: "{{ firewall_prometheus }}", port: 9100, comment: "node_exporter from Prometheus" }
+  - { route: true, from: "{{ firewall_prometheus }}", port: 7007, comment: "Dozzle agent from hub on monitor" }
 # Containers reaching HOST services (not other containers' published ports;
 # DOCKER-USER covers those) are per host in host_vars, not blanket here, so a
 # compromised container can't reach sshd and friends.

@@ -143,6 +143,16 @@ http:
         - https-redirectscheme
       tls: {}
       service: uptimekuma
+    dozzle:
+      entryPoints:
+        - "https"
+      rule: "Host(`dozzle.sf.penk.in`)"
+      middlewares:
+        - default-headers
+        - https-redirectscheme
+        - authelia
+      tls: {}
+      service: dozzle
 
     # ======== Media ========
     jellyfin:
@@ -395,6 +405,11 @@ http:
       loadBalancer:
         servers:
           - url: "http://192.168.10.230:3001"
+        passHostHeader: true
+    dozzle:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.10.230:8080"
         passHostHeader: true
     jellyfin:
       loadBalancer:

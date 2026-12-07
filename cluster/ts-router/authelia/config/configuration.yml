@@ -42,6 +42,7 @@ access_control:
         - 'prowlarr.sf.penk.in'
         - 'prometheus.sf.penk.in'
         - 'alertmanager.sf.penk.in'
+        - 'dozzle.sf.penk.in'
         - 'nzb.sf.penk.in'
         - 'bazarr.sf.penk.in'
         - 'pdf.sf.penk.in'

@@ -1,0 +1,24 @@
+# Dozzle hub: live Docker logs for this host (local socket) and every other
+# Docker host via its agent (ansible: roles/monitoring_agents/agents/dozzle_agent).
+# No auth of its own: reachable only via Traefik (UFW, host_vars/monitor.yml),
+# which puts Authelia in front (dozzle.sf.penk.in).
+services:
+  dozzle:
+    # Keep in step with dozzle_version (group_vars/monitored.yml)
+    image: amir20/dozzle:v11.6.1
+    container_name: dozzle
+    restart: unless-stopped
+    ports:
+      - 8080:8080
+    environment:
+      - DOZZLE_NO_ANALYTICS=true
+      # Agents on each Docker host (port 7007, UFW: monitor only):
+      # ts-router, servarr, tools (often offline), runner
+      - DOZZLE_REMOTE_AGENT=192.168.10.141:7007,192.168.10.142:7007,192.168.10.143:7007,192.168.10.252:7007
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    healthcheck:
+      test: ['CMD', '/dozzle', 'healthcheck']
+      interval: 60s
+      timeout: 5s
+      start_period: 10s
