@@ -69,6 +69,62 @@
       matchUpdateTypes: ['major'],
       addLabels: ['major'],
     },
+
+    // --- Grouping: non-major updates → one PR per deploy target ---
+    // One PR = one Deploy/Provision run. Majors are not grouped: each gets its
+    // own PR so its breaking changes are read on their own. Later rules win,
+    // so the cross-path groups (dozzle, beszel) below override these.
+    {
+      matchFileNames: ['cluster/monitor/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      groupName: 'monitor (non-major)',
+    },
+    {
+      matchFileNames: ['cluster/servarr/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      groupName: 'servarr (non-major)',
+    },
+    {
+      matchFileNames: ['cluster/ts-router/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      groupName: 'ts-router (non-major)',
+    },
+    {
+      matchFileNames: ['cluster/runner/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      groupName: 'runner (non-major)',
+    },
+    {
+      description: 'VPS stacks (vps-deploy.yml)',
+      matchFileNames: ['cloud/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      groupName: 'vps (non-major)',
+    },
+    {
+      description: 'k8s images and Helm charts (applied by Flux on merge)',
+      matchFileNames: ['k8s/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      groupName: 'k8s (non-major)',
+    },
+    {
+      description: 'Galaxy collections and agent versions (Provision → monitoring)',
+      matchFileNames: ['ansible/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      groupName: 'ansible (non-major)',
+    },
+    {
+      matchFileNames: ['terraform/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      groupName: 'terraform (non-major)',
+    },
+    {
+      description: 'Workflow actions and the Renovate image itself',
+      matchFileNames: ['.forgejo/**'],
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      groupName: 'ci (non-major)',
+    },
+
+    // --- Groups that span paths: must ship as one change, majors included ---
     {
       description: 'Dozzle hub (compose) and agent (Ansible) must stay on one version',
       matchDepNames: ['amir20/dozzle'],
@@ -80,8 +136,11 @@
       groupName: 'beszel',
     },
     {
+      // Non-major Immich bumps already ride in the servarr group (same dir);
+      // this keeps server + ML in one PR when a major comes along
       description: 'Immich server and machine-learning must match',
       matchDepNames: ['/^ghcr\\.io/immich-app/immich-/'],
+      matchUpdateTypes: ['major'],
       groupName: 'immich',
     },
     {
