@@ -15,9 +15,19 @@ spec:
         kind: HelmRepository
         name: traefik
         namespace: traefik
+  # Helm never upgrades a chart's crds/ on its own, and Flux defaults to the
+  # same, so the Traefik CRDs would stay at whatever the first install shipped.
+  # Major chart bumps (e.g. 43 / Traefik v3.8) ship CRD updates.
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
   values:
     service:
-      type: LoadBalancer
+      # Chart ≥43 rejects unknown keys: the type lives under service.spec
+      # (a top-level service.type was silently ignored by older charts)
+      spec:
+        type: LoadBalancer
       annotations:
         # Pin to the first address in the MetalLB pool (k8s/networking) so
         # it's a stable, predictable "front door" IP to point DNS/hosts at.
