@@ -1,0 +1,13 @@
+# The whole collection: index.sqlite3, ArchiveBox.conf, archive/ snapshots.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: archivebox-data
+  namespace: apps-internal
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 50Gi

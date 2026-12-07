@@ -8,3 +8,5 @@ resources:
   - openspeedtest
   - paperless-ngx
   - paperless-ai
+  - wallabag
+  - archivebox

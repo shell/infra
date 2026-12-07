@@ -1,0 +1,122 @@
+# Needs the archivebox Secret (ADMIN_USERNAME, ADMIN_PASSWORD) from the
+# cluster overlay. Those only matter on the first `init`, which creates the
+# admin user; later password changes go through the UI or
+# `archivebox manage changepassword`.
+#
+# The image's default command is `archivebox server --init 0.0.0.0:5797`, so
+# it initialises an empty /data and runs migrations on every start.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: archivebox
+  namespace: apps-internal
+  labels:
+    app: archivebox
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # RWO volume, SQLite
+  selector:
+    matchLabels:
+      app: archivebox
+  template:
+    metadata:
+      labels:
+        app: archivebox
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: archivebox
+          # Pinned: bump deliberately, DB migrations run on start
+          image: archivebox/archivebox:0.9.77
+          ports:
+            - name: http
+              containerPort: 5797
+          env:
+            # Canonical URL; ALLOWED_HOSTS / CSRF_TRUSTED_ORIGINS derive
+            # from it, and POSTs are only accepted on this host.
+            - name: BASE_URL
+              value: https://archive.sf.penk.in
+            # No wildcard DNS/cert for *.archive.sf.penk.in, so one host
+            # with archived JS disabled on replay (what `auto` picks for a
+            # non-localhost host anyway; pinned so it can't drift).
+            - name: SERVER_SECURITY_MODE
+              value: safe-onedomain-nojsreplay
+            - name: PUBLIC_INDEX
+              value: "False"
+            - name: PUBLIC_ADD_VIEW
+              value: "False"
+            - name: PERMISSIONS
+              value: private
+            # Entrypoint chowns /data to this and drops root before running
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: America/Los_Angeles
+            - name: ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: archivebox
+                  key: ADMIN_USERNAME
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: archivebox
+                  key: ADMIN_PASSWORD
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              # Headless Chrome + extractors; keep them off the other cores
+              cpu: "2"
+              memory: 4Gi
+          # The app only answers for BASE_URL's host, so probes send it.
+          startupProbe:
+            httpGet:
+              path: /health/
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: archive.sf.penk.in
+            periodSeconds: 10
+            failureThreshold: 60 # first init + migrations
+          readinessProbe:
+            httpGet:
+              path: /health/
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: archive.sf.penk.in
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /health/
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: archive.sf.penk.in
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp/archivebox
+            # Chrome wants more than the 64Mi default /dev/shm
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: archivebox-data
+        - name: tmp
+          emptyDir: {}
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi

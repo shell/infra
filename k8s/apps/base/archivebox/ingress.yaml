@@ -1,0 +1,22 @@
+# Reached as https://archive.sf.penk.in: ts-router Traefik terminates TLS
+# and forwards to the cluster Traefik (192.168.10.240) with the Host header.
+# No Authelia in front: ArchiveBox has its own login (index is private) and
+# the browser extension talks to its API.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: archivebox
+  namespace: apps-internal
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: archive.sf.penk.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: archivebox
+                port:
+                  name: http
