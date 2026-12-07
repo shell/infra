@@ -34,7 +34,7 @@ jobs:
     name: ${{ inputs.playbook }} → ${{ inputs.target }}
     runs-on: self-hosted
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.forgejo/actions/ansible-setup
         with:

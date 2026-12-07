@@ -11,7 +11,7 @@ jobs:
     name: Lint YAML
     runs-on: docker
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install yamllint
         run: apt-get update -qq && apt-get install -y -qq yamllint
@@ -26,7 +26,7 @@ jobs:
     name: Validate Docker Compose
     runs-on: self-hosted
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Find and validate compose files
         run: |
@@ -66,7 +66,7 @@ jobs:
     name: Validate Ansible
     runs-on: self-hosted
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.forgejo/actions/ansible-setup
 
@@ -81,7 +81,7 @@ jobs:
     name: Validate Terraform
     runs-on: self-hosted
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Same provider cache as terraform.yml; safe because capacity is 1
       - name: Use shared provider cache
@@ -123,7 +123,7 @@ jobs:
       GITLEAKS_VERSION: 8.30.1
       GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  # linux_x64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
