@@ -42,7 +42,7 @@ beszel_agent_legacy_data_dir: "/home/{{ ansible_user }}/beszel/beszel_agent_data
 
 # --- node_exporter (prometheus.prometheus.node_exporter) ---
 # renovate: datasource=github-releases depName=prometheus/node_exporter extractVersion=^v(?<version>.+)$
-node_exporter_version: 1.12.1
+node_exporter_version: 1.13.1
 node_exporter_port: 9100
 # Role defaults (systemd, textfile) plus a filesystem mount exclusion. The
 # regex is node_exporter's built-in default with run/user/.+ added: /run/user/<uid>

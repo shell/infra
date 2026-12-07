@@ -5,7 +5,7 @@
 # Install: ansible-galaxy collection install -r requirements.yml
 collections:
   - name: prometheus.prometheus
-    version: 0.30.2
+    version: 0.31.0
   - name: community.beszel
     version: 2.1.0
   # Alloy log-shipping agent (roles/monitoring_agents/agents/alloy)
@@ -15,9 +15,9 @@ collections:
   # CI only reinstalls when this file's hash changes (see workflows).
   # docker_container for the Dozzle agent (roles/monitoring_agents/agents/dozzle_agent)
   - name: community.docker
-    version: 5.2.1
+    version: 5.4.1
   - name: community.general
-    version: 14.0.1
+    version: 14.1.0
   # >= 2.x required: 1.5.4's synchronize breaks on ansible-core 2.19+
   # ("'Connection' object has no attribute '_new_stdin'"); runner has 2.20.
   - name: ansible.posix

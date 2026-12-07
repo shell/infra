@@ -3,7 +3,7 @@
 services:
   openspeedtest:
     container_name: openspeedtest
-    image: openspeedtest/latest:v2.0.8
+    image: openspeedtest/latest:v2.0.9
     restart: unless-stopped
     networks:
       - ts-router-net
