@@ -1,0 +1,97 @@
+// Renovate: opens a PR per dependency update (images, Helm charts, Ansible
+// collections/versions, Terraform providers, workflow actions). Runs nightly
+// on Forgejo Actions (.forgejo/workflows/renovate.yml). Merging a PR changes
+// nothing live: deploys stay manual (Deploy / Provision workflows, Flux for k8s).
+// Docs: https://docs.renovatebot.com/configuration-options/
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+    // Runs once a night anyway; prConcurrentLimit below is the real cap
+    ':prHourlyLimitNone',
+  ],
+  labels: ['renovate'],
+  prConcurrentLimit: 10,
+
+  // Let releases age before proposing them; most broken releases get a fix
+  // or a retraction within days. "strict" = no PR at all until then (the
+  // Dependency Dashboard issue still lists them as pending).
+  minimumReleaseAge: '3 days',
+  internalChecksFilter: 'strict',
+
+  ignorePaths: [
+    '**/node_modules/**',
+    // Drafts, not deployed
+    'cluster/zUpcoming/**',
+    // Talos machine configs: upgraded with talosctl, not by editing these
+    'cluster/dell-optiplex/**',
+    // Flux's own components: upgraded with `flux install --export`, not image bumps
+    'k8s/clusters/*/flux-system/**',
+    // Runtime data dirs that happen to live next to compose files
+    'cluster/**/data/**',
+  ],
+
+  // --- Managers that need to be told where to look ---
+  kubernetes: {
+    managerFilePatterns: ['/^k8s/.+\\.ya?ml$/'],
+  },
+  flux: {
+    // HelmRelease chart versions (charts resolved via the HelmRepository objects)
+    managerFilePatterns: ['/^k8s/.+\\.ya?ml$/'],
+  },
+  'github-actions': {
+    // Forgejo Actions use the same syntax; incl. the job container images
+    managerFilePatterns: [
+      '/(^|/)\\.forgejo/workflows/[^/]+\\.ya?ml$/',
+      '/(^|/)\\.forgejo/actions/[^/]+/action\\.ya?ml$/',
+    ],
+  },
+
+  // Plain Ansible variables: tag them with a comment on the line above, e.g.
+  //   # renovate: datasource=docker depName=amir20/dozzle
+  //   dozzle_version: v11.6.1
+  // Add `extractVersion=^v(?<version>.+)$` when the variable drops the
+  // release tag's leading "v".
+  customManagers: [
+    {
+      customType: 'regex',
+      description: 'Ansible *_version variables with a # renovate: comment',
+      managerFilePatterns: ['/^ansible/.+\\.ya?ml$/'],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( extractVersion=(?<extractVersion>\\S+))?\\s*\\n\\s*\\w+:\\s*["\']?(?<currentValue>[^\\s"\']+)["\']?',
+      ],
+    },
+  ],
+
+  packageRules: [
+    {
+      description: 'Major updates: flag them; read the changelog for breaking changes',
+      matchUpdateTypes: ['major'],
+      addLabels: ['major'],
+    },
+    {
+      description: 'Dozzle hub (compose) and agent (Ansible) must stay on one version',
+      matchDepNames: ['amir20/dozzle'],
+      groupName: 'dozzle',
+    },
+    {
+      description: 'Beszel hub, Ansible agent and k8s agent DaemonSet move together',
+      matchDepNames: ['henrygd/beszel', 'henrygd/beszel-agent'],
+      groupName: 'beszel',
+    },
+    {
+      description: 'Immich server and machine-learning must match',
+      matchDepNames: ['/^ghcr\\.io/immich-app/immich-/'],
+      groupName: 'immich',
+    },
+    {
+      description: 'linuxserver tags like 4.0.20.3014-ls5: 4-part version + build revision',
+      matchDepNames: [
+        'lscr.io/linuxserver/sonarr',
+        'lscr.io/linuxserver/radarr',
+        'lscr.io/linuxserver/prowlarr',
+      ],
+      versioning: 'regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-ls(?<revision>\\d+)$',
+    },
+  ],
+}

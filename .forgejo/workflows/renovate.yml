@@ -1,0 +1,37 @@
+name: Renovate
+
+# Opens dependency-update PRs on this repo (config: renovate.json5 at the root).
+# Runs as the `renovate` Forgejo user. Secrets:
+#   RENOVATE_TOKEN             Forgejo token of the renovate user (needs write
+#                              access to this repo). Scopes: repository rw,
+#                              issue rw, user read, organization read.
+#   RENOVATE_GITHUB_COM_TOKEN  github.com token with NO scopes, read-only: for
+#                              release notes and GitHub-hosted versions (avoids
+#                              the 60 req/h anonymous limit). Never gets write.
+# The runner has capacity 1, so a run briefly queues other jobs; hence night.
+on:
+  schedule:
+    - cron: "0 5 * * *"  # UTC, before the 08:00 Maintenance run
+  workflow_dispatch:
+
+jobs:
+  renovate:
+    name: Renovate
+    # Container job: Renovate never gets a shell on the runner host
+    runs-on: docker
+    container:
+      image: ghcr.io/renovatebot/renovate:45.20.1
+    timeout-minutes: 30
+    env:
+      RENOVATE_PLATFORM: forgejo
+      RENOVATE_ENDPOINT: https://git.sf.penk.in/api/v1
+      RENOVATE_REPOSITORIES: vlad/infra
+      RENOVATE_TOKEN: ${{ secrets.RENOVATE_TOKEN }}
+      RENOVATE_GITHUB_COM_TOKEN: ${{ secrets.RENOVATE_GITHUB_COM_TOKEN }}
+      # Config lives in the repo already; skip the onboarding PR
+      RENOVATE_ONBOARDING: "false"
+      RENOVATE_REQUIRE_CONFIG: required
+      LOG_LEVEL: info
+    steps:
+      - name: Run Renovate
+        run: renovate

@@ -14,12 +14,14 @@ monitoring_agents:
 
 # --- dozzle_agent (roles/monitoring_agents/agents/dozzle_agent) ---
 # Keep in step with the hub image in cluster/monitor/dozzle/compose.yml
+# renovate: datasource=docker depName=amir20/dozzle
 dozzle_version: v11.6.1
 dozzle_agent_port: 7007
 # Runs the hub (reads its own Docker socket, so gets no agent)
 dozzle_hub_host: monitor
 
 # --- beszel_agent (community.beszel.agent) ---
+# renovate: datasource=github-releases depName=henrygd/beszel
 beszel_agent_version: v0.21.2
 beszel_hub_url: http://192.168.10.230:8090
 # Report Docker container stats (adds the agent user to the docker group)
@@ -39,6 +41,7 @@ beszel_agent_additional_devices: []
 beszel_agent_legacy_data_dir: "/home/{{ ansible_user }}/beszel/beszel_agent_data"
 
 # --- node_exporter (prometheus.prometheus.node_exporter) ---
+# renovate: datasource=github-releases depName=prometheus/node_exporter extractVersion=^v(?<version>.+)$
 node_exporter_version: 1.12.1
 node_exporter_port: 9100
 # Role defaults (systemd, textfile) plus a filesystem mount exclusion. The
@@ -55,6 +58,7 @@ node_exporter_enabled_collectors:
 # --- alloy (grafana.grafana.alloy) ---
 # Log shipper: journal + Docker container logs → Loki on monitor.
 # Config: roles/monitoring_agents/templates/config.alloy.j2
+# renovate: datasource=github-releases depName=grafana/alloy extractVersion=^v(?<version>.+)$
 alloy_version: 1.22.0
 alloy_loki_url: http://192.168.10.230:3100/loki/api/v1/push
 # How far back to read the journal on first start (no saved position yet)
