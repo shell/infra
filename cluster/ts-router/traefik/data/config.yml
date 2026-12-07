@@ -273,15 +273,6 @@ http:
         - authelia
       tls: {}
       service: k8s-traefik
-    wallabag:
-      entryPoints:
-        - "https"
-      rule: "Host(`wallabag.sf.penk.in`)"
-      middlewares:
-        - default-headers
-        - https-redirectscheme
-      tls: {}
-      service: k8s-traefik
     archivebox:
       entryPoints:
         - "https"
