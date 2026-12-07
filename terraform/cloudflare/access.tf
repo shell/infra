@@ -3,7 +3,7 @@ resource "cloudflare_zero_trust_access_identity_provider" "google" {
   name       = "Google"
   type       = "google"
 
-  config {
+  config = {
     client_id     = local.google_client_id
     client_secret = local.google_client_secret
   }
@@ -14,9 +14,8 @@ resource "cloudflare_zero_trust_access_policy" "allowed_household" {
   name       = "allowed household emails"
   decision   = "allow"
 
-  include {
-    email = local.access_allowed_emails
-  }
+  # v5: one include rule per email (rules are OR'ed, same as v4's email list)
+  include = [for email in local.access_allowed_emails : { email = { email = email } }]
 
   lifecycle {
     create_before_destroy = true
@@ -32,5 +31,8 @@ resource "cloudflare_zero_trust_access_application" "headlamp" {
   auto_redirect_to_identity = true
   allowed_idps              = [cloudflare_zero_trust_access_identity_provider.google.id]
 
-  policies = [cloudflare_zero_trust_access_policy.allowed_household.id]
+  policies = [{
+    id         = cloudflare_zero_trust_access_policy.allowed_household.id
+    precedence = 1
+  }]
 }
