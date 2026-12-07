@@ -144,6 +144,23 @@
       groupName: 'immich',
     },
     {
+      // Your own image, released by you: nothing upstream to track, and
+      // Renovate can't see private ghcr.io packages with its no-scope token
+      description: 'maptoposter-web: own private image (lookup fails without ghcr creds)',
+      matchDepNames: ['ghcr.io/shell/maptoposter-web'],
+      enabled: false,
+    },
+    {
+      // v5 is a rewrite (cloudflare_record → cloudflare_dns_record, tunnel and
+      // Access schema changes): needs a hand migration + state moves, not a
+      // version bump. Listed on the Dependency Dashboard; tick it to get a PR.
+      description: 'Cloudflare provider majors only on request',
+      matchDepNames: ['cloudflare'],
+      matchManagers: ['terraform'],
+      matchUpdateTypes: ['major'],
+      dependencyDashboardApproval: true,
+    },
+    {
       description: 'linuxserver tags like 4.0.20.3014-ls5: 4-part version + build revision',
       matchDepNames: [
         'lscr.io/linuxserver/sonarr',
