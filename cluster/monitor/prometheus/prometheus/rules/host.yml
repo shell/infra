@@ -21,20 +21,20 @@ groups:
     #     description: "Node memory is < 20% for 1 week. Consider reducing memory space. (instance {{ $labels.instance }})\n  VALUE = {{ $value }}\n  LABELS = {{ $labels }}"
     - alert: HostUnusualDiskReadRate
       expr: (sum by (instance) (rate(node_disk_read_bytes_total[2m])) / 1024 / 1024 > 50) * on(instance) group_left (nodename) node_uname_info{nodename=~".+"}
-      for: 5m
+      for: 15m
       labels:
         severity: warning
       annotations:
         summary: 'High disk read rate'
-        description: 'Reading {{ printf "%.0f" $value }} MB/s for 5m (> 50 MB/s)'
+        description: 'Reading {{ printf "%.0f" $value }} MB/s for 15m (> 50 MB/s)'
     - alert: HostUnusualDiskWriteRate
       expr: (sum by (instance) (rate(node_disk_written_bytes_total[2m])) / 1024 / 1024 > 50) * on(instance) group_left (nodename) node_uname_info{nodename=~".+"}
-      for: 10m
+      for: 15m
       labels:
         severity: warning
       annotations:
         summary: 'High disk write rate'
-        description: 'Writing {{ printf "%.0f" $value }} MB/s for 10m (> 50 MB/s)'
+        description: 'Writing {{ printf "%.0f" $value }} MB/s for 15m (> 50 MB/s)'
     # Please add ignored mountpoints in node_exporter parameters like
     # "--collector.filesystem.ignored-mount-points=^/(sys|proc|dev|run)($|/)".
     # Same rule using "node_filesystem_free_bytes" will fire when disk fills for non-root users.
