@@ -131,7 +131,7 @@ jobs:
       # forgejo-runner.config.yml.j2). The sha256 check runs on cache hits
       # too, so a poisoned cache entry fails the job instead of running.
       - name: Cache gitleaks tarball
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/gitleaks
           key: gitleaks-${{ env.GITLEAKS_VERSION }}-${{ env.GITLEAKS_SHA256 }}
