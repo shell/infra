@@ -12,11 +12,18 @@ services:
       - 8080:8080
     environment:
       - DOZZLE_NO_ANALYTICS=true
+      # Users come from Authelia: Traefik's authelia middleware passes
+      # Remote-User/-Email/-Name. Dozzle trusts those headers, so 8080 must stay
+      # reachable from ts-router only (UFW, host_vars/monitor.yml). Tailnet
+      # clients also arrive from ts-router (SNAT) and could forge them.
+      - DOZZLE_AUTH_PROVIDER=forward-proxy
       # Agents on each Docker host (port 7007, UFW: monitor only):
       # ts-router, servarr, tools (often offline), runner
       - DOZZLE_REMOTE_AGENT=192.168.10.141:7007,192.168.10.142:7007,192.168.10.143:7007,192.168.10.252:7007
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Per-user settings (container runs as root; Docker creates the dir)
+      - /mnt/data/dozzle:/data
     healthcheck:
       test: ['CMD', '/dozzle', 'healthcheck']
       interval: 60s
