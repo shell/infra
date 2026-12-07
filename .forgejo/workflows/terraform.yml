@@ -30,7 +30,7 @@ jobs:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # On push, only run the directories the push touched. Also run everything
       # when a file directly under terraform/ or this workflow changed. Manual
