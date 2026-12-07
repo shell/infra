@@ -24,6 +24,7 @@ on:
           - all
           - ts-router
           - servarr
+          - tools  # maybe_offline: `all` skips it
           - monitor
           - runner
           - pve-nuc
