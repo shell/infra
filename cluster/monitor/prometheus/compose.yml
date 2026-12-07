@@ -43,7 +43,7 @@ services:
       - ./pve-exporter/pve.secret.yml:/etc/prometheus/pve.yml:ro
 
   alertmanager:
-    image: prom/alertmanager:v0.27.0
+    image: prom/alertmanager:v0.35.1
     restart: unless-stopped
     ports:
       - 9093:9093
