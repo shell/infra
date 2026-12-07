@@ -23,7 +23,7 @@ spec:
         # (downloaded once). Mounting a volume over the tessdata dir would
         # otherwise hide the bundled languages.
         - name: tessdata
-          image: stirlingtools/stirling-pdf:3.3.0-fat
+          image: stirlingtools/stirling-pdf:3.5.0-fat
           command:
             - /bin/sh
             - -c
@@ -47,7 +47,7 @@ spec:
               subPath: tessdata
       containers:
         - name: stirling-pdf
-          image: stirlingtools/stirling-pdf:3.3.0-fat
+          image: stirlingtools/stirling-pdf:3.5.0-fat
           ports:
             - name: http
               containerPort: 8080
