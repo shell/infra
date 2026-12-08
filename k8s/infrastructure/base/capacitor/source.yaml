@@ -1,0 +1,14 @@
+# Capacitor: web UI for Flux (source → Kustomization/HelmRelease → workload
+# trees, logs, events, reconcile/suspend). Upstream ships it as an OCI artifact
+# of plain manifests (Deployment, Service, SA, ClusterRole) for flux-system.
+# Docs: https://github.com/gimlet-io/capacitor
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: capacitor
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/gimlet-io/capacitor-manifests
+  ref:
+    tag: v0.4.8
