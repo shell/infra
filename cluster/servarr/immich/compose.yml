@@ -31,7 +31,7 @@ services:
 
   redis:
     container_name: immich_redis
-    image: docker.io/valkey/valkey:9
+    image: docker.io/valkey/valkey:9.2.0
     healthcheck:
       test: redis-cli ping || exit 1
     restart: unless-stopped

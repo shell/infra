@@ -26,7 +26,7 @@ services:
       - monitoring
 
   pve-exporter:
-    image: prompve/prometheus-pve-exporter
+    image: prompve/prometheus-pve-exporter:3.12.0
     container_name: pve-exporter
     # deploy.yml writes the decrypted pve.secret.yml as 0600 vlad:vlad
     user: "1000:1000"

@@ -1,6 +1,6 @@
 services:
   umami:
-    image: ghcr.io/umami-software/umami:postgresql-latest
+    image: ghcr.io/umami-software/umami:3.4.1
     container_name: umami
     restart: unless-stopped
     networks:
@@ -28,7 +28,7 @@ services:
       start_period: 15s
 
   umami-db:
-    image: postgres:17-alpine
+    image: postgres:17.11-alpine
     container_name: umami-db
     restart: unless-stopped
     networks:

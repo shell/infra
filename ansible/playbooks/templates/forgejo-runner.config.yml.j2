@@ -16,7 +16,7 @@ runner:
     # Jobs run directly on this VM as {{ ansible_user }}: SOPS age key, SSH to all hosts
     - self-hosted:host
     # Isolated containers, for validation and future software builds
-    - docker:docker://node:26-trixie
+    - docker:docker://node:26.14.0-trixie
 
 cache:
   enabled: true

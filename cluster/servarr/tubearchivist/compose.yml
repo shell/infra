@@ -2,7 +2,7 @@ services:
   tubearchivist:
     container_name: tubearchivist
     restart: "no"
-    image: bbilly1/tubearchivist
+    image: bbilly1/tubearchivist:v0.6.1
     ports:
       - 8095:8000
     volumes:
@@ -31,7 +31,7 @@ services:
       - archivist-redis
 
   archivist-redis:
-    image: redis
+    image: redis:8.12.1
     container_name: archivist-redis
     restart: "no"
     expose:
@@ -42,7 +42,7 @@ services:
       - archivist-es
 
   archivist-es:
-    image: bbilly1/tubearchivist-es
+    image: bbilly1/tubearchivist-es:9.5.5
     container_name: archivist-es
     restart: "no"
     env_file:
