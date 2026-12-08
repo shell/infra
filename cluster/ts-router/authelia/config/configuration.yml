@@ -49,7 +49,6 @@ access_control:
         - 'jetkvm-nuc.sf.penk.in'
         - 'paperless-ai.sf.penk.in'
         - 'traefik.sf.penk.in'
-        - 'capacitor.sf.penk.in'
       policy: one_factor
 
 session:

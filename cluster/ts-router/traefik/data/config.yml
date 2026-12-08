@@ -282,16 +282,6 @@ http:
         - https-redirectscheme
       tls: {}
       service: k8s-traefik
-    capacitor: # Flux UI in k8s; no login of its own, so Authelia is required
-      entryPoints:
-        - "https"
-      rule: "Host(`capacitor.sf.penk.in`)"
-      middlewares:
-        - default-headers
-        - https-redirectscheme
-        - authelia
-      tls: {}
-      service: k8s-traefik
     homeassistant:
       entryPoints:
         - "https"
