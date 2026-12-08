@@ -1,6 +1,5 @@
-# Flux itself, managed by the Flux Operator. Replaces the `flux bootstrap`
-# manifests (k8s/clusters/dell-optiplex/flux-system/). Mirrors that install:
-# same version, components, network policies and Forgejo sync.
+# Flux itself, managed by the Flux Operator (replaced `flux bootstrap`;
+# do not re-run bootstrap on this cluster).
 # Spec: https://fluxoperator.dev/docs/crd/fluxinstance/
 apiVersion: fluxcd.controlplane.io/v1
 kind: FluxInstance
@@ -14,10 +13,8 @@ metadata:
     fluxcd.controlplane.io/reconcileTimeout: "5m"
 spec:
   distribution:
-    # Exactly what bootstrap installed, so the operator and the old
-    # flux-system manifests agree during the takeover. Switch to "2.9.x"
-    # (auto patch updates) in the commit that deletes flux-system/.
-    version: "2.9.1"
+    # Patch updates roll out on their own; bump the minor here to upgrade.
+    version: "2.9.x"
     registry: ghcr.io/fluxcd
   components:
     - source-controller
