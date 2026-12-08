@@ -1,0 +1,14 @@
+# TLS ends at ts-router, and the cluster Traefik doesn't trust its
+# X-Forwarded-Proto (it overwrites it with http). ArchiveBox takes the
+# request scheme from that header (SECURE_PROXY_SSL_HEADER), so without this
+# every request looks like http://, mismatches the https BASE_URL, and the
+# UI goes read-only ("BASE_URL MISMATCH").
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: archivebox-https
+  namespace: apps-internal
+spec:
+  headers:
+    customRequestHeaders:
+      X-Forwarded-Proto: https
