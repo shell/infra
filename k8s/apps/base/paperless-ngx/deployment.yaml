@@ -65,22 +65,33 @@ spec:
               # Hard cap (CFS quota): at most 2 of the node's 6 cores
               cpu: "2"
               memory: 4Gi
+          # Probes send the real hostname: since 3.5 Django rejects any Host
+          # not derived from PAPERLESS_URL (pod IP -> 400 -> restart loop).
           # First start installs OCR languages and runs DB migrations
           startupProbe:
             httpGet:
               path: /
               port: http
+              httpHeaders:
+                - name: Host
+                  value: paperless.sf.penk.in
             periodSeconds: 10
             failureThreshold: 60
           readinessProbe:
             httpGet:
               path: /
               port: http
+              httpHeaders:
+                - name: Host
+                  value: paperless.sf.penk.in
             periodSeconds: 15
           livenessProbe:
             httpGet:
               path: /
               port: http
+              httpHeaders:
+                - name: Host
+                  value: paperless.sf.penk.in
             periodSeconds: 30
             timeoutSeconds: 10
             failureThreshold: 5
