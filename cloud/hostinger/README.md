@@ -6,7 +6,7 @@ Docker Compose services running on public-facing Hostinger VPS machines. Each ho
 
 | Host | IP | SSH Port | Services |
 |------|-----|----------|----------|
-| srv1517572 | <VPS_IP> | 22922 | Traefik, Jitsi Meet, penk.in preview |
+| srv1517572 | <VPS_IP> | 22922 | Traefik, Jitsi Meet, Umami, penk.in |
 
 ## Quick Reference
 
@@ -33,15 +33,20 @@ ansible-playbook playbooks/vps-harden.yml -l srv1517572
 
 ## Services
 
-### penk.in preview
+### penk.in
 
 - **Config**: `srv1517572/penk-in/`
-- **URL**: https://new.penk.in
-- **Image**: `ghcr.io/shell/penk.in`, pinned to redesign commit `84afb2e7d7529a232bba7afc6bd31150cfdb98de`
-- **Deploy**: `ansible-playbook playbooks/vps-deploy.yml -l srv1517572 -e service=penk-in` from `ansible/`
-- **Rollback**: set `PENK_IN_TAG=<previous published SHA>` in `/home/vlad/penk-in/.env`, then run `docker compose pull && docker compose up -d` in that directory.
-- **DNS**: unproxied A record `new.penk.in` to `<VPS_IP>`; TLS uses Traefik's existing Cloudflare certificate resolver.
-- Automatic deployment and the main domain cutover are separate follow-up changes.
+- **URL**: https://penk.in (`www.penk.in` and `new.penk.in` 301 to the apex)
+- **Source**: [shell/penk.in](https://github.com/shell/penk.in) on GitHub
+- **Image**: `ghcr.io/shell/penk.in:<commit SHA>`, pinned as the `PENK_IN_TAG` default in `compose.yaml`
+- **DNS**: `penk.in` A record to the VPS, proxied through Cloudflare (`terraform/cloudflare/dns.tf`); TLS uses Traefik's Cloudflare certificate resolver.
+
+**Release flow.** GitHub Actions in shell/penk.in builds and tests every push and PR. Pushes to `master` also publish `ghcr.io/shell/penk.in:<sha>` and `:latest`, and the run summary shows the SHA. GitHub does not trigger the deploy: Forgejo sits on a private address that GitHub runners can't reach, and no cross-repo token is kept. To ship:
+
+1. Set the new SHA as the `PENK_IN_TAG` default in `srv1517572/penk-in/compose.yaml` and commit it to infra.
+2. From `ansible/`: `ansible-playbook playbooks/vps-deploy.yml -l srv1517572 -e service=penk-in`
+
+**Rollback**: revert the pin and redeploy. In an emergency, set `PENK_IN_TAG=<previous published SHA>` in `/home/vlad/penk-in/.env` on the VPS, then run `docker compose pull && docker compose up -d` in that directory. Remove the override afterwards so the pin in Git is the source of truth again.
 
 ### Traefik (Reverse Proxy)
 
@@ -151,10 +156,16 @@ cloud/hostinger/
     │   │   └── traefik.yml         # Static config
     │   ├── .env.example
     │   └── .env.enc                # Encrypted CF_DNS_API_TOKEN
-    └── jitsi/
-        ├── compose.yaml            # web, prosody, jicofo, jvb
-        ├── .env.example
-        └── .env.enc                # Encrypted XMPP passwords
+    ├── jitsi/
+    │   ├── compose.yaml            # web, prosody, jicofo, jvb
+    │   ├── .env.example
+    │   └── .env.enc                # Encrypted XMPP passwords
+    ├── umami/
+    │   ├── compose.yaml
+    │   ├── .env.example
+    │   └── .env.enc
+    └── penk-in/
+        └── compose.yaml            # Image pinned by commit SHA
 ```
 
 ## Secrets
