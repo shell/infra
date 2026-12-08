@@ -83,6 +83,9 @@ identity_providers:
     claims_policies:
       grafana:
         id_token: [email, name, groups, preferred_username]
+      # Flux web UI maps RBAC from ID-token claims (email = User, groups = Group)
+      flux_web:
+        id_token: [email, name, groups]
     clients:
       - client_id: homarr
         client_name: Homarr
@@ -128,6 +131,22 @@ identity_providers:
         claims_policy: grafana
         redirect_uris:
           - 'https://grafana.sf.penk.in/login/generic_oauth'
+        scopes: [openid, profile, email, groups]
+        response_types: [code]
+        grant_types: [authorization_code]
+        access_token_signed_response_alg: none
+        userinfo_signed_response_alg: none
+        token_endpoint_auth_method: client_secret_basic
+      # Flux Operator web UI (k8s/flux-operator). Plain secret: SOPS Secret
+      # flux-web-oidc in k8s/flux-operator/operator/flux-web-oidc.secret.yaml
+      - client_id: flux-web
+        client_name: Flux
+        client_secret: '$pbkdf2-sha512$310000$J6TxioaFU6g0GeFvIJXIHQ$V7YFiqaFm1NbPOLwI.CaI1I0reVmImEng2H3svSy3ezijtlvjpX.4F6sQ7O7.kq2FEUR9K85q8IQE1MUuBMJzg'
+        public: false
+        authorization_policy: one_factor
+        claims_policy: flux_web
+        redirect_uris:
+          - 'https://flux.sf.penk.in/oauth2/callback'
         scopes: [openid, profile, email, groups]
         response_types: [code]
         grant_types: [authorization_code]

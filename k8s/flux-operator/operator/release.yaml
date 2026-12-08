@@ -1,0 +1,54 @@
+# Flux Operator: manages the Flux controllers (via the FluxInstance in
+# ../instance) and serves the Flux web UI at https://flux.sf.penk.in.
+# Docs: https://fluxoperator.dev/docs/
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux-operator
+  namespace: flux-system
+  annotations:
+    # Uninstalling the chart removes the operator CRDs and with them the
+    # FluxInstance, i.e. Flux itself. Never let a prune do that by accident.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  interval: 1h
+  releaseName: flux-operator
+  chartRef:
+    kind: OCIRepository
+    name: flux-operator
+  valuesFrom:
+    # Plain OIDC client secret; Authelia holds only its pbkdf2 digest
+    # (client flux-web in cluster/ts-router/authelia/config/configuration.yml)
+    - kind: Secret
+      name: flux-web-oidc
+      valuesKey: clientSecret
+      targetPath: web.config.authentication.oauth2.clientSecret
+  values:
+    web:
+      # Web Config API: https://fluxoperator.dev/docs/web-ui/web-config-api/
+      # Login via Authelia OIDC. Without this block the UI is served
+      # anonymously (read-only), so keep it.
+      config:
+        baseURL: https://flux.sf.penk.in
+        authentication:
+          type: OAuth2
+          oauth2:
+            provider: OIDC
+            clientID: flux-web
+            issuerURL: https://auth.sf.penk.in
+            # Default also asks for offline_access, which Authelia only
+            # grants to clients with the refresh_token grant
+            scopes: [openid, profile, email, groups]
+            # Defaults: user = email claim, groups = groups claim (ID token).
+            # RBAC: ../instance/web-rbac.yaml
+      # Reached via ts-router Traefik (TLS) → cluster Traefik (192.168.10.240).
+      # No Authelia forward-auth there: the UI does its own OIDC login, so
+      # hitting the cluster Traefik directly doesn't skip authentication.
+      ingress:
+        enabled: true
+        className: traefik
+        hosts:
+          - host: flux.sf.penk.in
+            paths:
+              - path: /
+                pathType: Prefix

@@ -1,0 +1,47 @@
+# Flux Operator (chart + web UI) first, then the FluxInstance: its CRD only
+# exists once the chart is installed, so it can't share an apply with it.
+#
+# Fresh cluster: Flux doesn't exist yet to apply any of this. Install the
+# operator by hand, then let the FluxInstance bring up Flux and the sync:
+#   helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
+#     --version <ref.tag in k8s/flux-operator/operator/ocirepository.yaml> -n flux-system --create-namespace
+#   flux create secret git flux-system-forgejo --url=ssh://git@192.168.10.252:2222/vlad/infra.git
+#   kubectl -n flux-system create secret generic sops-age --from-file=age.agekey=<age private key>
+#   kubectl apply -f k8s/flux-operator/instance/fluxinstance.yaml
+# Flux then syncs this file, and the flux-operator HelmRelease takes over the
+# hand-installed release (same name/namespace) and adds the web UI config.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: flux-operator
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./k8s/flux-operator/operator
+  prune: true
+  wait: true
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: flux-instance
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./k8s/flux-operator/instance
+  prune: true
+  wait: true
+  timeout: 10m
+  dependsOn:
+    - name: flux-operator
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

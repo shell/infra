@@ -282,6 +282,15 @@ http:
         - https-redirectscheme
       tls: {}
       service: k8s-traefik
+    flux: # Flux Operator web UI in k8s; logs in via Authelia OIDC itself
+      entryPoints:
+        - "https"
+      rule: "Host(`flux.sf.penk.in`)"
+      middlewares:
+        - default-headers
+        - https-redirectscheme
+      tls: {}
+      service: k8s-traefik
     homeassistant:
       entryPoints:
         - "https"

@@ -1,0 +1,42 @@
+# Flux itself, managed by the Flux Operator. Replaces the `flux bootstrap`
+# manifests (k8s/clusters/dell-optiplex/flux-system/). Mirrors that install:
+# same version, components, network policies and Forgejo sync.
+# Spec: https://fluxoperator.dev/docs/crd/fluxinstance/
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+  annotations:
+    # Deleting the FluxInstance uninstalls Flux. Never let a prune do that.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+    fluxcd.controlplane.io/reconcileEvery: "1h"
+    fluxcd.controlplane.io/reconcileTimeout: "5m"
+spec:
+  distribution:
+    # Exactly what bootstrap installed, so the operator and the old
+    # flux-system manifests agree during the takeover. Switch to "2.9.x"
+    # (auto patch updates) in the commit that deletes flux-system/.
+    version: "2.9.1"
+    registry: ghcr.io/fluxcd
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+  cluster:
+    type: kubernetes
+    multitenant: false
+    networkPolicy: true
+    domain: cluster.local
+  # Creates/adopts GitRepository + Kustomization "flux-system".
+  # Source is Forgejo (primary remote), not the GitHub push-mirror, so pushing
+  # to GitHub can't deploy. Secret flux-system-forgejo (identity, identity.pub,
+  # known_hosts) is created out of band; its public key is a read-only deploy
+  # key on vlad/infra in Forgejo.
+  sync:
+    kind: GitRepository
+    url: ssh://git@192.168.10.252:2222/vlad/infra.git
+    ref: refs/heads/main
+    path: k8s/clusters/dell-optiplex
+    pullSecret: flux-system-forgejo
