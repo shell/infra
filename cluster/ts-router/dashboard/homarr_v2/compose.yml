@@ -4,7 +4,7 @@
 services:
   homarrv1:
     container_name: homarr-v2
-    image: ghcr.io/homarr-labs/homarr:v2.15.0
+    image: ghcr.io/homarr-labs/homarr:v2.16.0
     restart: unless-stopped
     volumes:
       - ./appdata:/appdata
