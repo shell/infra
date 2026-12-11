@@ -57,7 +57,7 @@ spec:
               app: maptoposter-worker
       containers:
         - name: worker
-          image: ghcr.io/shell/maptoposter-worker:0.1.0
+          image: ghcr.io/shell/maptoposter-worker:0.1.1
           env:
             - name: API_URL
               value: https://maptoposter-next.penk.in
@@ -66,6 +66,12 @@ spec:
                 secretKeyRef:
                   name: maptoposter-worker-token
                   key: WORKER_TOKEN
+            # Self-hosted Overpass (k8s/apps/base/overpass); overpass-api.de
+            # has banned the home IP. Needs worker image >= 0.1.1.
+            - name: OVERPASS_URL
+              value: http://overpass.overpass.svc.cluster.local/api
+            - name: OVERPASS_RATE_LIMIT
+              value: "false"  # own server: skip the /status pre-check
             - name: NOMINATIM_USER_AGENT
               value: maptoposter-web (+https://maptoposter.penk.in)
             - name: WORKER_MEMORY_LIMIT

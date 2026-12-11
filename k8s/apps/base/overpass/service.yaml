@@ -1,0 +1,13 @@
+# In-cluster only: http://overpass.overpass.svc.cluster.local/api
+apiVersion: v1
+kind: Service
+metadata:
+  name: overpass
+  namespace: overpass
+spec:
+  selector:
+    app: overpass
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

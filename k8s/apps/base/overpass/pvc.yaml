@@ -1,0 +1,14 @@
+# Whole-planet clone without metadata/attic: ~285 GB in Dec 2026, growing with
+# minute diffs. Expand the PVC (allowVolumeExpansion) when it passes ~80%.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: overpass-db
+  namespace: overpass
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn-t1j
+  resources:
+    requests:
+      storage: 450Gi

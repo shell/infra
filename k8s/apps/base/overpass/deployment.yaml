@@ -1,0 +1,90 @@
+# First start clones the database from dev.overpass-api.de (~285 GB; hours),
+# then applies minute diffs from planet.openstreetmap.org. The API (nginx on
+# :80) only comes up after the clone; readiness stays false until then.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: overpass
+  namespace: overpass
+  labels:
+    app: overpass
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate  # RWO volume
+  selector:
+    matchLabels:
+      app: overpass
+  template:
+    metadata:
+      labels:
+        app: overpass
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Same node as the single volume replica (longhorn-t1j): local reads
+      nodeSelector:
+        kubernetes.io/hostname: t1j
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 120  # let update_database finish its batch
+      containers:
+        - name: overpass
+          image: wiktorn/overpass-api:v0.7.62.11
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: OVERPASS_MODE
+              value: clone
+            - name: OVERPASS_META
+              value: "no"   # no user/version metadata, no history
+            - name: OVERPASS_DIFF_URL
+              value: https://planet.openstreetmap.org/replication/minute/
+            - name: OVERPASS_UPDATE_SLEEP
+              value: "60"
+            - name: OVERPASS_USE_AREAS
+              value: "false"  # osmnx queries by polygon, never area()
+            - name: OVERPASS_STOP_AFTER_INIT
+              value: "false"
+            # Up to 6 worker pods x 3 parallel downloads, retries repeat queries
+            - name: OVERPASS_RATE_LIMIT
+              value: "16"
+            - name: OVERPASS_ALLOW_DUPLICATE_QUERIES
+              value: "yes"
+            - name: OVERPASS_FASTCGI_PROCESSES
+              value: "8"
+            # RAM pool shared by all running queries; each osmnx query
+            # reserves Overpass's default 512 MiB, so 8 GiB = 16 at once
+            - name: OVERPASS_SPACE
+              value: "8589934592"
+            - name: OVERPASS_MAX_TIMEOUT
+              value: 600s
+          resources:
+            requests:
+              cpu: "1"
+              memory: 4Gi
+            limits:
+              memory: 12Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+          readinessProbe:
+            httpGet:
+              path: /api/status
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+          volumeMounts:
+            - name: db
+              mountPath: /db
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: db
+          persistentVolumeClaim:
+            claimName: overpass-db
+        - name: shm  # dispatcher shared memory
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
