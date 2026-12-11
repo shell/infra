@@ -1,0 +1,106 @@
+# Pull workers for the maptoposter API on the VPS (maptoposter-web docs/design.md §9.1).
+# Scale by changing replicas (keep it 2–6: the spread below puts 1–3 pods on
+# each of t1j/diffler). Scaling down is safe: pods finish their render first.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: maptoposter-worker
+  namespace: maptoposter-worker
+  labels:
+    app: maptoposter-worker
+spec:
+  # Cutover step 2: one pod until the end-to-end check passes, then 4.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0        # no extra 8 GiB pod during rollouts
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: maptoposter-worker
+  template:
+    metadata:
+      labels:
+        app: maptoposter-worker
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # >= SHUTDOWN_GRACE (RENDER_TIMEOUT 600 + 30): a stopping pod finishes its render
+      terminationGracePeriodSeconds: 660
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      affinity:
+        nodeAffinity:
+          # Never on the control-plane node (prime), even if its taint is removed
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: node-role.kubernetes.io/control-plane
+                    operator: DoesNotExist
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
+          labelSelector:
+            matchLabels:
+              app: maptoposter-worker
+      containers:
+        - name: worker
+          image: ghcr.io/shell/maptoposter-worker:0.1.0
+          env:
+            - name: API_URL
+              value: https://maptoposter-next.penk.in
+            - name: WORKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: maptoposter-worker-token
+                  key: WORKER_TOKEN
+            - name: NOMINATIM_USER_AGENT
+              value: maptoposter-web (+https://maptoposter.penk.in)
+            - name: WORKER_MEMORY_LIMIT
+              value: 6GiB  # render subprocess fails cleanly before the 8Gi pod limit
+            - name: LOG_LEVEL
+              value: INFO
+          resources:
+            requests:
+              cpu: "1"
+              memory: 2Gi
+            limits:
+              cpu: "2"
+              memory: 8Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          livenessProbe:
+            # Heartbeat file touched every loop iteration, also while rendering
+            exec:
+              command: [python, -m, maptoposter_worker.healthcheck]
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 15
+            failureThreshold: 3
+          volumeMounts:
+            - name: cache
+              mountPath: /cache
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: cache
+          persistentVolumeClaim:
+            claimName: maptoposter-worker-cache
+        - name: tmp  # render scratch, health file, MPLCONFIGDIR
+          emptyDir:
+            sizeLimit: 2Gi

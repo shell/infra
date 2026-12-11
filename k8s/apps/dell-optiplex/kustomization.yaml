@@ -4,6 +4,7 @@ resources:
   - namespace.yaml
   - namespace-apps-internal.yaml
   - maptoposter-web
+  - maptoposter-worker
   - stirling-pdf
   - openspeedtest
   - paperless-ngx

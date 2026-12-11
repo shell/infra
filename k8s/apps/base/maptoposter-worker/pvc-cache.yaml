@@ -1,0 +1,14 @@
+# OSM + geocode cache shared by every worker pod. Regenerable data only:
+# RWX so new pods start warm; not worth backing up.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: maptoposter-worker-cache
+  namespace: maptoposter-worker
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 100Gi
