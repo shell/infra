@@ -7,6 +7,7 @@ docker_compose_dirs:
   - jitsi
   - umami
   - penk-in
+  - maptoposter
 
 # Docker networks to create before deploying services
 vps_docker_networks:
@@ -24,3 +25,5 @@ vps_motd_services:
     check: "docker ps --filter 'name=umami' --format '{% raw %}{{.Status}}{% endraw %}'"
   - name: "penk.in preview"
     check: "docker ps --filter 'name=penk-in' --format '{% raw %}{{.Status}}{% endraw %}'"
+  - name: "maptoposter"
+    check: "docker ps --filter 'name=maptoposter-api' --format '{% raw %}{{.Status}}{% endraw %}'"

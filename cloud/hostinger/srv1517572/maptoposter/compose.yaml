@@ -1,0 +1,46 @@
+# maptoposter API + job queue (https://github.com/shell/maptoposter-web).
+# Render workers run in the home k8s cluster (k8s/apps/base/maptoposter-worker)
+# and pull jobs from this API over HTTPS; nothing here connects to home.
+#
+# The image is private: the deploy user must be logged in to ghcr.io
+# (docker login ghcr.io with a read:packages token) before `compose pull`.
+services:
+  maptoposter-api:
+    image: ghcr.io/shell/maptoposter-api:0.1.0
+    container_name: maptoposter-api
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp
+    networks:
+      - proxy
+    # WORKER_POOLS (name:sha256(token):max_running) and IP_HASH_SALT
+    env_file:
+      - .env
+    environment:
+      # Cloudflare proxy → Traefik → app. Traefik replaces X-Forwarded-For
+      # with the Cloudflare edge address, so the real client IP comes from
+      # CF-Connecting-IP (used for rate limiting only; it is hashed).
+      PROXY_HOPS: "1"
+      CLIENT_IP_HEADER: CF-Connecting-IP
+      LOG_LEVEL: INFO
+    volumes:
+      - data:/data        # SQLite queue
+      - posters:/posters  # rendered PNGs; never pruned automatically
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.maptoposter.rule=Host(`maptoposter-next.penk.in`)"
+      - "traefik.http.routers.maptoposter.entrypoints=https"
+      - "traefik.http.routers.maptoposter.tls.certresolver=cloudflare"
+      - "traefik.http.services.maptoposter.loadbalancer.server.port=5000"
+      - "traefik.docker.network=proxy"
+
+volumes:
+  data:
+  posters:
+
+networks:
+  proxy:
+    external: true

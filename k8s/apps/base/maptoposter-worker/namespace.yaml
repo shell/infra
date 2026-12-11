@@ -1,0 +1,9 @@
+# Render workers process input from the public: own namespace, Pod Security
+# "restricted", no Service/Ingress. They only connect out to the VPS API.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: maptoposter-worker
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
