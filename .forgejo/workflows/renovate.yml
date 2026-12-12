@@ -20,7 +20,7 @@ jobs:
     # Container job: Renovate never gets a shell on the runner host
     runs-on: docker
     container:
-      image: ghcr.io/renovatebot/renovate:45.20.1
+      image: ghcr.io/renovatebot/renovate:45.30.2
     timeout-minutes: 30
     env:
       RENOVATE_PLATFORM: forgejo
