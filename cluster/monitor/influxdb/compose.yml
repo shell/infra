@@ -7,7 +7,7 @@
 # the token afterwards means changing it in InfluxDB too, not just in .env.enc.
 services:
   influxdb:
-    image: influxdb:2.10.1
+    image: influxdb:2.10.3
     container_name: influxdb
     restart: unless-stopped
     ports:
