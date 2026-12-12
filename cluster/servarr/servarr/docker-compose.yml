@@ -40,7 +40,7 @@ services:
     restart: always
   qbittorrent:
     network_mode: "service:piavpn"
-    image: lscr.io/linuxserver/qbittorrent:5.3.1
+    image: lscr.io/linuxserver/qbittorrent:20.04.1
     container_name: qbittorrent
     environment:
       - PUID=${USER_ID}
