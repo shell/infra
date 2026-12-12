@@ -5,7 +5,7 @@
 # FORGEJO_RUNNER_SECRET in .env is read by that playbook, not by this container.
 services:
   forgejo:
-    image: codeberg.org/forgejo/forgejo:17.0.1
+    image: codeberg.org/forgejo/forgejo:17.0.3
     container_name: forgejo
     restart: unless-stopped
     environment:
