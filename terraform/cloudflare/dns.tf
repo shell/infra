@@ -142,3 +142,23 @@ resource "cloudflare_dns_record" "penk_in_preview" {
   type    = "A"
   zone_id = var.zone_id
 }
+
+resource "cloudflare_dns_record" "loam_penkin" {
+  comment = "Loam instance on second Hostinger VPS"
+  content = local.vps_ip_2
+  name    = "loam.penk.in"
+  proxied = false
+  ttl     = 300
+  type    = "A"
+  zone_id = var.zone_id
+}
+
+resource "cloudflare_dns_record" "loam_wildcard_penkin" {
+  comment = "Loam instance subdomains on second Hostinger VPS"
+  content = local.vps_ip_2
+  name    = "*.loam.penk.in"
+  proxied = false
+  ttl     = 300
+  type    = "A"
+  zone_id = var.zone_id
+}

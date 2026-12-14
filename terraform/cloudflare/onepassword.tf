@@ -37,5 +37,6 @@ locals {
   # before (and the IP is public DNS anyway); keep them readable in plans.
   cloudflare_account_id = nonsensitive(local.cf_fields["account_id"].value)
   vps_ip                = nonsensitive(local.cf_fields["vps_ip"].value)
+  vps_ip_2              = nonsensitive(local.cf_fields["vps_ip_2"].value)
   access_allowed_emails = nonsensitive(split(",", local.google_fields["allowed_emails"].value))
 }
