@@ -1,0 +1,12 @@
+{
+  "notification_type": "MEDIA_AVAILABLE",
+  "event": "Movie Request Now Available",
+  "subject": "Dune: Part Three (2026)",
+  "message": "A trilogy finale.",
+  "image": "https://image.tmdb.org/t/p/w600_and_h900_bestv2/x.jpg",
+  "media": {"media_type": "movie", "tmdbId": "829557", "tvdbId": "", "status": "AVAILABLE", "status4k": "UNKNOWN"},
+  "request": {"request_id": "42", "requestedBy_email": "vlad@example.com", "requestedBy_username": "vlad", "requestedBy_avatar": ""},
+  "issue": null,
+  "comment": null,
+  "extra": []
+}

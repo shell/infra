@@ -5,12 +5,23 @@ route:
   group_wait: 1m
   group_interval: 5m
   repeat_interval: 1h
-  receiver: 'telegram'
+  receiver: 'notify-bot'
+  routes:
+    # notify-bot's own outage or failing delivery must not depend on notify-bot
+    - matchers: ['alertname=~"NotifyBotDown|NotifyBotDeliveryFailing"']
+      receiver: 'telegram'
 
 templates:
   - '/etc/alertmanager/templates/*.tmpl'
 
 receivers:
+  - name: 'notify-bot'
+    webhook_configs:
+      - url: http://notify-bot:8080/alertmanager
+        send_resolved: true
+        http_config:
+          authorization:
+            credentials: '__NOTIFY_BOT_SECRET__'
   - name: 'telegram'
     telegram_configs:
     - api_url: https://api.telegram.org

@@ -1,0 +1,32 @@
+# Telegram supergroup (forum) id; negative, e.g. -100123456789.
+chat_id: -1001234567890
+
+# Forum topic (message_thread_id) per category. All must be non-zero.
+topics:
+  alerts: 2
+  media: 3
+  reports: 4
+
+# HTTP listen address inside the container.
+listen: ":8080"
+# SQLite database path (persistent volume).
+db_path: /data/notify-bot.db
+# Timezone for rendered times.
+timezone: America/Los_Angeles
+
+# Backends.
+loki_url: http://loki:3100
+alertmanager_url: http://alertmanager:9093
+grafana_url: https://grafana.sf.penk.in
+# UID of the Loki datasource in Grafana (used for Explore links).
+grafana_loki_uid: loki-uid-here
+
+# Fixed digest window from the first event per key (not sliding).
+digest_window: 3m
+
+# Map instance IP to a friendly host name.
+hosts_by_ip:
+  "192.0.2.10": example-host
+
+# Secrets come from the environment only, never from this file:
+#   TELEGRAM_BOT_TOKEN, WEBHOOK_SECRET

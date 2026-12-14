@@ -1,0 +1,30 @@
+# notify-bot config. Telegram credentials, the chat ID, and the webhook
+# secret come from .env.enc via the environment.
+
+# The bot refuses to start while any of these is 0 (config loading rejects 0
+# on purpose). How to find them: README.md → One-time Telegram setup.
+topics:
+  alerts: 2    # 🚨 Alerts
+  media: 3     # 🎬 Media
+  reports: 4   # 📋 Reports (same id in group_vars/proxmox.yml and SF_TELEGRAM_REPORTS_TOPIC_ID)
+
+listen: ":8080"
+db_path: /data/notify-bot.db
+timezone: America/Los_Angeles
+
+loki_url: http://loki:3100
+alertmanager_url: http://alertmanager:9093
+grafana_url: https://grafana.sf.penk.in
+# Provisioned in cluster/monitor/grafana/config/provisioning/datasources/datasource.yml
+grafana_loki_uid: loki
+
+digest_window: 3m
+
+# Instance IP -> host name (ansible/inventory/hosts.yml)
+hosts_by_ip:
+  "192.168.10.141": ts-router
+  "192.168.10.142": servarr
+  "192.168.10.143": tools
+  "192.168.10.230": monitor
+  "192.168.10.252": runner
+  "192.168.10.120": pve-nuc

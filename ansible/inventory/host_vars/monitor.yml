@@ -32,6 +32,8 @@ firewall_rules:
   - { route: true, from: "{{ firewall_traefik }}", port: 8086, comment: "InfluxDB UI" }
   # Beszel agents on every LAN host connect in to the hub
   - { route: true, from: "{{ firewall_lan }}", port: 8090, comment: "Beszel hub" }
+  # *arr apps post webhooks to the notify-bot (Bearer/Basic auth with WEBHOOK_SECRET)
+  - { route: true, from: "{{ hostvars['servarr'].ansible_host }}", port: 8095, comment: "notify-bot webhooks from *arr apps" }
   # Loki has no auth: only hosts running Alloy may reach it (see loki_push_sources)
   - { route: true, from: "{{ loki_push_sources }}", port: 3100, comment: "Loki pushes from Alloy agents" }
   # Prometheus (container) scrapes targets on this host's own IP. node_exporter

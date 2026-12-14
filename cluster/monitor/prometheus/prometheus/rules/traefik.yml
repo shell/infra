@@ -10,6 +10,7 @@ groups:
       annotations:
         summary: 'Traefik service down'
         description: 'No healthy backends'
+        logs: '{host="ts-router", container="traefik"} |= "{{ $labels.service }}"'
     - alert: TraefikHighHttp4xxErrorRateService
       expr: sum(rate(traefik_service_requests_total{code=~"4.*"}[3m])) by (service) / sum(rate(traefik_service_requests_total[3m])) by (service) * 100 > 20
       for: 10m

@@ -194,6 +194,7 @@
         body_format: json
         body:
           chat_id: "{{ telegram.chat_id }}"
+          message_thread_id: "{{ (telegram.reports_topic_id | int) if (telegram.reports_topic_id | int) > 0 else omit }}"
           text: |
             Proxmox Health Warnings
             Host: {{ inventory_hostname }}

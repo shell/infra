@@ -35,6 +35,7 @@ groups:
         annotations:
           summary: 'Systemd unit failed'
           description: '{{ $labels.failed_unit }} failed ({{ $labels.result }})'
+          logs: '{host="{{ $labels.host }}", unit="{{ $labels.failed_unit }}"}'
 
       # Restart=always/on-failure units crash-looping. They never stay
       # `failed`, so the metric rule can't see them.
@@ -53,6 +54,7 @@ groups:
         annotations:
           summary: 'Systemd unit restart loop'
           description: '{{ $labels.restarted_unit }} restarted {{ printf "%.0f" $value }}× in 15m'
+          logs: '{host="{{ $labels.host }}", unit="{{ $labels.restarted_unit }}"}'
 
       # Something a unit needs didn't come up (mount, network, another
       # service), so the unit was never started at all — nothing "fails".

@@ -1,0 +1,12 @@
+{
+  "notification_type": "MEDIA_PENDING",
+  "event": "New Movie Request",
+  "subject": "Heroes (2006)",
+  "message": "Superheroes.",
+  "image": "",
+  "media": {"media_type": "tv", "tmdbId": "1", "status": "PENDING"},
+  "request": {"request_id": "43", "requestedBy_username": "anna"},
+  "issue": null,
+  "comment": null,
+  "extra": []
+}

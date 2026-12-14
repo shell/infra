@@ -1,0 +1,7 @@
+{
+  "eventType": "Test",
+  "instanceName": "Radarr",
+  "movie": {"id": 1, "title": "Test Title", "year": 1970, "tmdbId": 0},
+  "remoteMovie": {"tmdbId": 0, "imdbId": "0", "title": "Test Title", "year": 1970},
+  "release": {"quality": "Test Quality", "qualityVersion": 1, "releaseTitle": "Test Title", "indexer": "Test Indexer", "size": 9999999}
+}

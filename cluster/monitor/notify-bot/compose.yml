@@ -1,0 +1,31 @@
+services:
+  notify-bot:
+    # TODO(user): append @sha256:<digest> printed by the notify-bot-release workflow
+    image: git.sf.penk.in/vlad/notify-bot:v0.1.0
+    container_name: notify-bot
+    # /mnt/data/notify-bot is created 1000:1000 by deploy.yml (compose_data_dirs)
+    user: "1000:1000"
+    restart: unless-stopped
+    ports:
+      # *arr webhooks from servarr; UFW allows that host only (host_vars/monitor.yml)
+      - 8095:8080
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:?set in .env.enc}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:?set in .env.enc}
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET:?set in .env.enc}
+    volumes:
+      - ./config.yml:/config/config.yml:ro
+      - /mnt/data/notify-bot:/data
+    healthcheck:
+      test: ["CMD", "/notify-bot", "-healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - default
+      - monitoring
+
+networks:
+  monitoring:
+    external: true

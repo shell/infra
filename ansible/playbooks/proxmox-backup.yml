@@ -24,7 +24,13 @@
     key_file: "/etc/pve/priv/storage/{{ pb.storage_id }}.enc"
     # PVE Handlebars templates (rendered by PVE, not Ansible → !unsafe)
     tg_url_tmpl: !unsafe "https://api.telegram.org/bot{{ secrets.token }}/sendMessage"
-    tg_body_tmpl: !unsafe '{"chat_id": "{{ secrets.chat_id }}", "text": "🔴 Proxmox: {{ escape title }}\nCheck pve-nuc → Datacenter → Backup / Tasks."}'
+    # Thread key is Ansible-rendered; omitted entirely when the id is 0/empty (Telegram rejects thread 0)
+    tg_thread_part: >-
+      {{ '"message_thread_id": ' ~ (pb.telegram_reports_topic_id | int) ~ ', '
+         if (pb.telegram_reports_topic_id | default(0) | int) > 0 else '' }}
+    tg_body_head: !unsafe '{"chat_id": "{{ secrets.chat_id }}", '
+    tg_body_tail: !unsafe '"text": "🔴 Proxmox: {{ escape title }}\nCheck pve-nuc → Datacenter → Backup / Tasks."}'
+    tg_body_tmpl: "{{ tg_body_head }}{{ tg_thread_part }}{{ tg_body_tail }}"
 
   tasks:
     - name: Skip offline hosts
@@ -213,17 +219,21 @@
       failed_when: false
       check_mode: false
 
-    # Create-only: to change it, delete the target in the UI and rerun.
+    # Converges in place: created when missing, otherwise `pvesh set` with the
+    # same args (so a changed chat_id/topic/body reaches an existing endpoint).
     # API takes body/secret values base64-encoded. Title only: the full
     # vzdump log can exceed Telegram's 4096-char limit and get rejected.
-    - name: Create Telegram webhook target
+    # Secrets can't be read back, so they are always re-sent; "changed" is
+    # reported only when the stored body differs from the desired one.
+    - name: Create or update Telegram webhook target
       ansible.builtin.command:
-        argv:
-          - pvesh
-          - create
-          - /cluster/notifications/endpoints/webhook
-          - --name
-          - telegram
+        argv: >-
+          {{ (['pvesh', 'create', '/cluster/notifications/endpoints/webhook', '--name', 'telegram']
+              if _wh.rc != 0 else
+              ['pvesh', 'set', '/cluster/notifications/endpoints/webhook/telegram'])
+             + wh_args }}
+      vars:
+        wh_args:
           - --method
           - post
           - --url
@@ -238,7 +248,9 @@
           - "name=chat_id,value={{ tg_chat | string | b64encode }}"
           - --comment
           - Managed by Ansible (proxmox-backup.yml)
-      when: _wh.rc != 0
+      changed_when: >-
+        _wh.rc != 0 or
+        ((_wh.stdout | from_json).body | default('')) != (tg_body_tmpl | b64encode)
       no_log: true
 
     - name: Check for backup-failure matcher

@@ -18,3 +18,19 @@ groups:
       annotations:
         summary: 'Prometheus not connected to Alertmanager'
         description: 'No Alertmanager discovered'
+    - alert: NotifyBotDown
+      expr: up{job="notify-bot"} == 0 or notifybot_telegram_ready == 0 or absent(up{job="notify-bot"})
+      for: 2m
+      labels:
+        severity: critical
+      annotations:
+        summary: 'notify-bot is down'
+        description: 'Alerts are falling back to the plain Telegram route'
+    - alert: NotifyBotDeliveryFailing
+      expr: increase(alertmanager_notifications_failed_total{integration="webhook"}[15m]) > 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: 'Alertmanager cannot deliver to notify-bot'
+        description: 'Webhook notifications to notify-bot are failing (secret mismatch or Telegram errors); other alerts are not reaching Telegram'

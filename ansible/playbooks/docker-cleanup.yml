@@ -76,6 +76,7 @@
         body_format: json
         body:
           chat_id: "{{ telegram.chat_id }}"
+          message_thread_id: "{{ (telegram.reports_topic_id | int) if (telegram.reports_topic_id | int) > 0 else omit }}"
           text: |
             Docker Cleanup Complete
             {% for host in ansible_play_hosts %}

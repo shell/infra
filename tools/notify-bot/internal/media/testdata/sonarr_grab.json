@@ -1,0 +1,12 @@
+{
+  "eventType": "Grab",
+  "instanceName": "Sonarr",
+  "applicationUrl": "https://sonarr.sf.penk.in",
+  "series": {"id": 12, "title": "Heroes", "titleSlug": "heroes", "year": 2006, "tvdbId": 79501},
+  "episodes": [
+    {"id": 1, "episodeNumber": 1, "seasonNumber": 4, "title": "Orientation"},
+    {"id": 2, "episodeNumber": 2, "seasonNumber": 4, "title": "Jump, Jump, Dance, Dance!"},
+    {"id": 3, "episodeNumber": 3, "seasonNumber": 4, "title": "The Art of Deception"}
+  ],
+  "release": {"quality": "HDTV-720p", "releaseTitle": "Heroes.S04.720p.HDTV.x264", "indexer": "RuTracker.org", "size": 9876543210}
+}

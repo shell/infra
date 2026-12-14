@@ -44,6 +44,10 @@ scrape_configs:
       - targets:
         - 192.168.10.230:9093
 
+  - job_name: 'notify-bot'
+    static_configs:
+      - targets: ['notify-bot:8080']
+
   - job_name: 'vm-linux-boxes'
     honor_timestamps: true
     scrape_interval: 15s

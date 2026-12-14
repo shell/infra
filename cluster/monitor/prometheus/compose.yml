@@ -58,6 +58,7 @@ services:
     environment:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID}
+      - NOTIFY_BOT_SECRET=${NOTIFY_BOT_SECRET:?set in .env.enc}
       # Alert times in Telegram (templates/telegram.tmpl uses .StartsAt.Local)
       - TZ=America/New_York
     networks:
@@ -69,6 +70,7 @@ services:
       - |
         sed -e "s|__TELEGRAM_BOT_TOKEN__|$$TELEGRAM_BOT_TOKEN|g" \
             -e "s|__TELEGRAM_CHAT_ID__|$$TELEGRAM_CHAT_ID|g" \
+            -e "s|__NOTIFY_BOT_SECRET__|$$NOTIFY_BOT_SECRET|g" \
             /etc/alertmanager/alertmanager.yml.tmpl > /tmp/alertmanager.yml
         exec /bin/alertmanager --config.file=/tmp/alertmanager.yml
 

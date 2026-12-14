@@ -119,6 +119,7 @@
         body_format: json
         body:
           chat_id: "{{ telegram.chat_id }}"
+          message_thread_id: "{{ (telegram.reports_topic_id | int) if (telegram.reports_topic_id | int) > 0 else omit }}"
           text: |
             System Update: {{ inventory_hostname }}
             Reboot: {{ 'yes' if reboot_required.stat.exists else 'no' }}

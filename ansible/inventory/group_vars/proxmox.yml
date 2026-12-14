@@ -25,6 +25,10 @@ proxmox_backup:
   pbs_vmid: 106             # never back PBS up into itself
   job_id: nightly-pbs-b2
   schedule: "02:30"
+  # 📋 Reports topic id (message_thread_id); 0 = post to group root.
+  # Must match Forgejo secret SF_TELEGRAM_REPORTS_TOPIC_ID and topics.reports
+  # in cluster/monitor/notify-bot/config.yml.
+  telegram_reports_topic_id: 4
   # Data disks NOT backed up: media/Immich on servarr, Prometheus/Grafana on monitor
   excluded_disks:
     - { vmid: 101, disk: scsi1 }

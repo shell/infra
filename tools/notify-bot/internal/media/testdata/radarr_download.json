@@ -1,0 +1,9 @@
+{
+  "eventType": "Download",
+  "instanceName": "Radarr",
+  "applicationUrl": "https://radarr.sf.penk.in",
+  "isUpgrade": true,
+  "movie": {"id": 7, "title": "GoodFellas", "year": 1990, "folderPath": "/media/movies/GoodFellas (1990)", "tmdbId": 769},
+  "remoteMovie": {"tmdbId": 769, "imdbId": "tt0099685", "title": "GoodFellas", "year": 1990},
+  "movieFile": {"id": 5, "relativePath": "GoodFellas (1990).mkv", "quality": "Bluray-1080p", "size": 2100000000}
+}

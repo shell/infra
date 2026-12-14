@@ -1,0 +1,23 @@
+---
+name: notify-bot CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/notify-bot/**'
+      - '.forgejo/workflows/notify-bot-*.yml'
+  pull_request:
+    paths:
+      - 'tools/notify-bot/**'
+      - '.forgejo/workflows/notify-bot-*.yml'
+
+jobs:
+  test:
+    name: Test (docker build)
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run tests in Docker
+        run: docker build --target test tools/notify-bot
