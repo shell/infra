@@ -116,14 +116,14 @@ func TestAlertmanagerRouteCallsEngine(t *testing.T) {
 	}
 }
 
-func TestArrRouteBatches(t *testing.T) {
+func TestArrRouteStartsLiveDigest(t *testing.T) {
 	h := newHarness(t)
 	rec := h.do("POST", "/hooks/arr", testdata(t, "sonarr_grab.json"), bearer)
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("got %d: %s", rec.Code, rec.Body)
 	}
-	if len(h.f.Sent) != 0 {
-		t.Fatalf("grab should be batched, sent: %+v", h.f.Sent)
+	if len(h.f.Sent) != 1 {
+		t.Fatalf("first grab should be posted at once as the live digest message, sent: %+v", h.f.Sent)
 	}
 	p, err := h.s.PendingDigests()
 	if err != nil || len(p["Sonarr/Grab"]) != 1 {

@@ -45,6 +45,16 @@ type DigestEvent struct {
 	ReceivedAt time.Time
 }
 
+// DigestMessage is the live Telegram message of an open media burst: posted at
+// the burst's first event and edited as more events of the same key arrive.
+type DigestMessage struct {
+	Key     string
+	MsgID   int
+	FirstAt time.Time // first event of the burst
+	LastAt  time.Time // latest event of the burst
+	Dirty   bool      // events arrived since the message was last rendered
+}
+
 type Store struct{ db *sql.DB }
 
 const schema = `
@@ -77,6 +87,13 @@ CREATE TABLE IF NOT EXISTS digest_events (
 	received_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS digest_events_key ON digest_events(key);
+CREATE TABLE IF NOT EXISTS digest_messages (
+	key TEXT PRIMARY KEY,
+	msg_id INTEGER NOT NULL,
+	first_at INTEGER NOT NULL,
+	last_at INTEGER NOT NULL,
+	dirty INTEGER NOT NULL
+);
 `
 
 func Open(path string) (*Store, error) {
@@ -259,7 +276,66 @@ func (s *Store) PendingDigests() (map[string][]DigestEvent, error) {
 	return out, rows.Err()
 }
 
+// DigestEvents returns the stored events of one key, ordered by ReceivedAt.
+func (s *Store) DigestEvents(key string) ([]DigestEvent, error) {
+	rows, err := s.db.Query(`SELECT id, key, app, kind, body, received_at FROM digest_events WHERE key = ? ORDER BY received_at, id`, key)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []DigestEvent
+	for rows.Next() {
+		var e DigestEvent
+		var ms int64
+		if err := rows.Scan(&e.ID, &e.Key, &e.App, &e.Kind, &e.Body, &ms); err != nil {
+			return nil, err
+		}
+		e.ReceivedAt = fromMs(ms)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// DeleteDigest removes a key's events and its live message (the burst is over).
 func (s *Store) DeleteDigest(key string) error {
-	_, err := s.db.Exec(`DELETE FROM digest_events WHERE key = ?`, key)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM digest_events WHERE key = ?`, key); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM digest_messages WHERE key = ?`, key); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SaveDigestMessage inserts or replaces the live message of a key.
+func (s *Store) SaveDigestMessage(m DigestMessage) error {
+	_, err := s.db.Exec(`INSERT INTO digest_messages (key, msg_id, first_at, last_at, dirty) VALUES (?,?,?,?,?)
+		ON CONFLICT(key) DO UPDATE SET msg_id=excluded.msg_id, first_at=excluded.first_at, last_at=excluded.last_at, dirty=excluded.dirty`,
+		m.Key, m.MsgID, toMs(m.FirstAt), toMs(m.LastAt), m.Dirty)
 	return err
+}
+
+// DigestMessages returns the live message of every open burst, by key.
+func (s *Store) DigestMessages() (map[string]DigestMessage, error) {
+	rows, err := s.db.Query(`SELECT key, msg_id, first_at, last_at, dirty FROM digest_messages`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]DigestMessage{}
+	for rows.Next() {
+		var m DigestMessage
+		var first, last int64
+		if err := rows.Scan(&m.Key, &m.MsgID, &first, &last, &m.Dirty); err != nil {
+			return nil, err
+		}
+		m.FirstAt, m.LastAt = fromMs(first), fromMs(last)
+		out[m.Key] = m
+	}
+	return out, rows.Err()
 }

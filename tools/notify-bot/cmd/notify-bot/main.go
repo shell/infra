@@ -31,7 +31,8 @@ var version = "dev"
 
 const (
 	tgRetryEvery = 30 * time.Second
-	flushEvery   = 15 * time.Second
+	// flushEvery also throttles live digest edits: at most one per burst per tick.
+	flushEvery = 3 * time.Second
 	// reconcileEvery is how often open threads are checked against
 	// Alertmanager's alert list (catches resolves muted by a silence).
 	reconcileEvery  = 5 * time.Minute

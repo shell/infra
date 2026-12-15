@@ -146,6 +146,48 @@ func TestDigestEventsPersistAcrossReopen(t *testing.T) {
 	}
 }
 
+func TestDigestMessagesLifecycle(t *testing.T) {
+	s, p := openTemp(t)
+	base := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	m := DigestMessage{Key: "a", MsgID: 7, FirstAt: base, LastAt: base, Dirty: false}
+	if err := s.SaveDigestMessage(m); err != nil {
+		t.Fatal(err)
+	}
+	m.LastAt, m.Dirty = base.Add(time.Minute), true
+	if err := s.SaveDigestMessage(m); err != nil { // upsert
+		t.Fatal(err)
+	}
+	s.AddDigestEvent(DigestEvent{Key: "a", App: "x", Kind: "k", Body: []byte(`{}`), ReceivedAt: base})
+	s.AddDigestEvent(DigestEvent{Key: "b", App: "x", Kind: "k", Body: []byte(`{}`), ReceivedAt: base})
+	s.Close()
+
+	s2, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	got, err := s2.DigestMessages()
+	if err != nil || len(got) != 1 {
+		t.Fatalf("messages: %+v %v", got, err)
+	}
+	g := got["a"]
+	if g.MsgID != 7 || !g.FirstAt.Equal(base) || !g.LastAt.Equal(base.Add(time.Minute)) || !g.Dirty {
+		t.Fatalf("message: %+v", g)
+	}
+	if ev, err := s2.DigestEvents("a"); err != nil || len(ev) != 1 || ev[0].Key != "a" {
+		t.Fatalf("events a: %+v %v", ev, err)
+	}
+	if err := s2.DeleteDigest("a"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s2.DigestMessages(); len(got) != 0 {
+		t.Fatalf("message survived delete: %+v", got)
+	}
+	if ev, _ := s2.DigestEvents("b"); len(ev) != 1 {
+		t.Fatalf("other key touched: %+v", ev)
+	}
+}
+
 func TestLatestThreadAnyStatus(t *testing.T) {
 	s, _ := openTemp(t)
 	if got, err := s.LatestThread("g1"); got != nil || err != nil {

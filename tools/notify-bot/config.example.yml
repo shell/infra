@@ -21,7 +21,8 @@ grafana_url: https://grafana.sf.penk.in
 # UID of the Loki datasource in Grafana (used for Explore links).
 grafana_loki_uid: loki-uid-here
 
-# Fixed digest window from the first event per key (not sliding).
+# Live digest: the first media event per app+kind posts at once; later events
+# edit that message until this long passes with no new event (max 30m per message).
 digest_window: 3m
 
 # Map instance IP to a friendly host name.

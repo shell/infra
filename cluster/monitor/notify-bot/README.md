@@ -76,6 +76,13 @@ for the secret from the Secrets section.
   - Payload: default JSON.
   - Types: enable the same types as the current Telegram agent.
 
+**How media messages behave**: the first event of an app and kind (e.g.
+Sonarr grabs) posts at once. Further events of the same kind are folded into
+that message by editing it, every few seconds, so a season grab is one message
+that grows. The message is finished after `digest_window` (3m) without a new
+event, or after 30 minutes; the next event starts a new one. Telegram notifies
+only for the first post, not for edits.
+
 **Verify and cut over**
 
 1. Press each app's **Test** button. A message should land immediately in
