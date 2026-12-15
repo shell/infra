@@ -312,6 +312,48 @@ func (s *Store) DeleteDigest(key string) error {
 	return tx.Commit()
 }
 
+// AllDigestEvents returns every stored event, ordered by ReceivedAt.
+func (s *Store) AllDigestEvents() ([]DigestEvent, error) {
+	rows, err := s.db.Query(`SELECT id, key, app, kind, body, received_at FROM digest_events ORDER BY received_at, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []DigestEvent
+	for rows.Next() {
+		var e DigestEvent
+		var ms int64
+		if err := rows.Scan(&e.ID, &e.Key, &e.App, &e.Kind, &e.Body, &ms); err != nil {
+			return nil, err
+		}
+		e.ReceivedAt = fromMs(ms)
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+// ClearDigests removes all stored events and live messages (the burst is over).
+func (s *Store) ClearDigests() error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM digest_events`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM digest_messages`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// DeleteDigestMessage forgets one live message, keeping all events.
+func (s *Store) DeleteDigestMessage(key string) error {
+	_, err := s.db.Exec(`DELETE FROM digest_messages WHERE key = ?`, key)
+	return err
+}
+
 // SaveDigestMessage inserts or replaces the live message of a key.
 func (s *Store) SaveDigestMessage(m DigestMessage) error {
 	_, err := s.db.Exec(`INSERT INTO digest_messages (key, msg_id, first_at, last_at, dirty) VALUES (?,?,?,?,?)

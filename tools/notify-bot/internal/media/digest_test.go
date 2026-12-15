@@ -56,31 +56,8 @@ func sub(title, lang string) Event {
 	return Event{App: "Bazarr", Kind: "Subtitles", Key: "Bazarr/Subtitles", Title: title, Detail: lang}
 }
 
-func TestFourBazarrEventsBecomeOneLiveDigest(t *testing.T) {
-	h := newDH(t)
-	ctx := context.Background()
-	evs := []Event{sub("Spider-Man", "en"), sub("Spider-Man", "ru"), sub("Dune", "en"), sub("Alien", "fr")}
-	for i, e := range evs {
-		h.clock = time.Date(2026, 12, 13, 20, 38, 0, 0, nyc).Add(time.Duration(i) * 20 * time.Second)
-		if err := h.b.Add(ctx, e); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// First event posted at once; the rest only mark the message for an edit.
-	if len(h.f.Sent) != 1 || h.f.Sent[0].Topic != mediaTopic || len(h.f.Edits) != 0 {
-		t.Fatalf("sent = %+v edits = %+v", h.f.Sent, h.f.Edits)
-	}
-	if !strings.Contains(h.f.Sent[0].HTML, "Spider-Man · en") {
-		t.Fatalf("first message: %q", h.f.Sent[0].HTML)
-	}
-	h.clock = time.Date(2026, 12, 13, 20, 39, 5, 0, nyc)
-	if err := h.b.Flush(ctx); err != nil {
-		t.Fatal(err)
-	}
-	want := "🎬 Bazarr · 4 subtitles · 20:38–20:39\n• Spider-Man — en, ru\n• Dune — en\n• Alien — fr"
-	if len(h.f.Sent) != 1 || len(h.f.Edits) != 1 || h.f.Edits[0].MsgID != 1 || h.f.Edits[0].HTML != want {
-		t.Fatalf("edits = %+v\nwant %q", h.f.Edits, want)
-	}
+func grab(ep string) Event {
+	return Event{App: "Sonarr", Kind: "Grab", Key: "Sonarr/Grab", Title: "Californication " + ep, Detail: "NZBgeek"}
 }
 
 func TestFirstEventPostsImmediately(t *testing.T) {
@@ -92,6 +69,56 @@ func TestFirstEventPostsImmediately(t *testing.T) {
 	}
 }
 
+func TestAllMediaEventsShareOneMessage(t *testing.T) {
+	h := newDH(t)
+	ctx := context.Background()
+	t0 := h.clock
+	evs := []Event{
+		{App: "Sonarr", Kind: "SeriesAdd", Key: "Sonarr/SeriesAdd", Title: "Californication"},
+		grab("S01E01"), grab("S01E02"),
+		{App: "Seerr", Kind: "MEDIA_AUTO_APPROVED", Key: "Seerr/MEDIA_AUTO_APPROVED", Title: "Californication (2007)", Detail: "Requested by vlad"},
+		sub("Spider-Man", "en"), sub("Spider-Man", "ru"),
+	}
+	for i, e := range evs {
+		h.clock = t0.Add(time.Duration(i) * 15 * time.Second)
+		if err := h.b.Add(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(h.f.Sent) != 1 || len(h.f.Edits) != 0 {
+		t.Fatalf("sent = %+v edits = %+v", h.f.Sent, h.f.Edits)
+	}
+	if err := h.b.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	want := "🎬 Media · 6 events · 20:38–20:39\n" +
+		"<b>Sonarr · Series added</b> — Californication\n" +
+		"<b>Sonarr · 2 grabbed</b>\n" +
+		"• Californication S01E01 — NZBgeek\n" +
+		"• Californication S01E02 — NZBgeek\n" +
+		"<b>Seerr · Request auto-approved</b> — Californication (2007) · Requested by vlad\n" +
+		"<b>Bazarr · 2 subtitles</b>\n" +
+		"• Spider-Man — en, ru"
+	if len(h.f.Edits) != 1 || h.f.Edits[0].MsgID != 1 || h.f.Edits[0].HTML != want {
+		t.Fatalf("edits = %+v\nwant %q", h.f.Edits, want)
+	}
+}
+
+func TestRepeatedEventsWithoutNoun(t *testing.T) {
+	got := RenderBurst([]Event{
+		{App: "Sonarr", Kind: "Test", Key: "Sonarr/Test", Title: "Test notification"},
+		{App: "Sonarr", Kind: "Test", Key: "Sonarr/Test", Title: "Test notification"},
+		{App: "Sonarr", Kind: "Test", Key: "Sonarr/Test", Title: "Test notification"},
+		{App: "Sonarr", Kind: "SeriesDelete", Key: "Sonarr/SeriesDelete", Title: "Californication"},
+	}, h0, h0, nyc)
+	want := "🎬 Media · 4 events · 20:38–20:38\n<b>Sonarr · Test ×3</b>\n• Test notification\n<b>Sonarr · Series deleted</b> — Californication"
+	if got != want {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+}
+
+var h0 = time.Date(2026, 12, 13, 20, 38, 0, 0, nyc)
+
 func TestEditOnlyWhenNewEvents(t *testing.T) {
 	h := newDH(t)
 	ctx := context.Background()
@@ -101,7 +128,7 @@ func TestEditOnlyWhenNewEvents(t *testing.T) {
 		t.Fatalf("edited without new events: %+v", h.f.Edits)
 	}
 	h.clock = h.clock.Add(10 * time.Second)
-	h.b.Add(ctx, sub("B", "en"))
+	h.b.Add(ctx, grab("S01E01"))
 	h.b.Flush(ctx)
 	h.b.Flush(ctx)
 	if len(h.f.Edits) != 1 {
@@ -115,16 +142,16 @@ func TestQuietWindowClosesBurst(t *testing.T) {
 	t0 := h.clock
 	h.b.Add(ctx, sub("A", "en"))
 	h.clock = t0.Add(2*time.Minute + 50*time.Second)
-	h.b.Add(ctx, sub("B", "en")) // still inside the 3m quiet window: same message
+	h.b.Add(ctx, grab("S01E01")) // any app, inside the 3m quiet window: same message
 	h.clock = t0.Add(5 * time.Minute)
 	h.b.Flush(ctx) // last event 2m10s ago: edited, still open
 	if len(h.f.Sent) != 1 || len(h.f.Edits) != 1 {
 		t.Fatalf("sent=%d edits=%d", len(h.f.Sent), len(h.f.Edits))
 	}
-	h.clock = t0.Add(5*time.Minute + 50*time.Second) // 3m after B: burst over
+	h.clock = t0.Add(5*time.Minute + 50*time.Second) // 3m after the last event: burst over
 	h.b.Flush(ctx)
-	if p, _ := h.s.PendingDigests(); len(p) != 0 {
-		t.Fatalf("closed burst kept events: %v", p)
+	if all, _ := h.s.AllDigestEvents(); len(all) != 0 {
+		t.Fatalf("closed burst kept events: %v", all)
 	}
 	h.clock = t0.Add(6 * time.Minute)
 	h.b.Add(ctx, sub("C", "en"))
@@ -133,22 +160,23 @@ func TestQuietWindowClosesBurst(t *testing.T) {
 	}
 }
 
-func TestAddAfterQuietWithoutFlushStartsNewMessage(t *testing.T) {
+func TestEventJustAfterQuietWindowStartsNewMessage(t *testing.T) {
 	h := newDH(t)
 	ctx := context.Background()
 	t0 := h.clock
 	h.b.Add(ctx, sub("A", "en"))
-	h.b.Add(ctx, sub("B", "en")) // marks the message dirty
-	h.clock = t0.Add(4 * time.Minute)
-	h.b.Add(ctx, sub("C", "en")) // old burst is over: finish it, then start anew
-	if len(h.f.Edits) != 1 || !strings.Contains(h.f.Edits[0].HTML, "2 subtitles") || strings.Contains(h.f.Edits[0].HTML, "• C") {
-		t.Fatalf("old burst not finalized: %+v", h.f.Edits)
-	}
+	h.clock = t0.Add(3*time.Minute - time.Second)
+	h.b.Add(ctx, sub("B", "en")) // 2:59 after A: joins
+	h.clock = h.clock.Add(3*time.Minute + time.Second)
+	h.b.Add(ctx, sub("C", "en")) // 3:01 after B, no Flush in between: new message
 	if len(h.f.Sent) != 2 || !strings.Contains(h.f.Sent[1].HTML, "C · en") {
 		t.Fatalf("sent = %+v", h.f.Sent)
 	}
-	if ev, _ := h.s.DigestEvents("Bazarr/Subtitles"); len(ev) != 1 {
-		t.Fatalf("new burst events = %d, want 1", len(ev))
+	if len(h.f.Edits) != 1 || !strings.Contains(h.f.Edits[0].HTML, "2 subtitles") || strings.Contains(h.f.Edits[0].HTML, "• C") {
+		t.Fatalf("old burst not finalized before the new one: %+v", h.f.Edits)
+	}
+	if all, _ := h.s.AllDigestEvents(); len(all) != 1 {
+		t.Fatalf("new burst events = %d, want 1", len(all))
 	}
 }
 
@@ -166,21 +194,42 @@ func TestLongBurstSplitsAfterMaxAge(t *testing.T) {
 	}
 }
 
-func TestImmediateBypassesWindow(t *testing.T) {
+func TestUrgentEventFoldsInAndPings(t *testing.T) {
+	h := newDH(t)
+	ctx := context.Background()
+	h.b.Add(ctx, grab("S01E01"))
+	h.clock = h.clock.Add(20 * time.Second)
+	health := Event{App: "Sonarr", Kind: "Health", Key: "Sonarr/Health", Title: "Indexer down", Immediate: true}
+	if err := h.b.Add(ctx, health); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.f.Sent) != 2 || h.f.Sent[1].ReplyTo != 1 || h.f.Sent[1].Topic != mediaTopic ||
+		!strings.Contains(h.f.Sent[1].HTML, "Health issue") || !strings.Contains(h.f.Sent[1].HTML, "Indexer down") {
+		t.Fatalf("no ping reply: %+v", h.f.Sent)
+	}
+	h.b.Flush(ctx)
+	if len(h.f.Edits) != 1 || !strings.Contains(h.f.Edits[0].HTML, "Sonarr · Health issue") {
+		t.Fatalf("urgent event not folded into the message: %+v", h.f.Edits)
+	}
+	h.f.FailNext = errors.New("boom")
+	if err := h.b.Add(ctx, health); err == nil {
+		t.Fatal("want ping send error")
+	}
+}
+
+func TestUrgentEventStartingBurstPostsOnce(t *testing.T) {
 	h := newDH(t)
 	e := Event{App: "Sonarr", Kind: "Health", Key: "Sonarr/Health", Title: "Indexer down", Immediate: true}
 	if err := h.b.Add(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
-	if len(h.f.Sent) != 1 || h.f.Sent[0].Topic != mediaTopic {
+	if len(h.f.Sent) != 1 || h.f.Sent[0].ReplyTo != 0 || !strings.Contains(h.f.Sent[0].HTML, "Indexer down") {
 		t.Fatalf("sent = %+v", h.f.Sent)
 	}
-	if p, _ := h.s.PendingDigests(); len(p) != 0 {
-		t.Fatalf("immediate event persisted: %v", p)
-	}
 	h.f.FailNext = errors.New("boom")
+	h.clock = h.clock.Add(4 * time.Minute)
 	if err := h.b.Add(context.Background(), e); err == nil {
-		t.Fatal("want send error")
+		t.Fatal("want send error for an urgent event")
 	}
 }
 
@@ -201,14 +250,13 @@ func TestLiveDigestSurvivesRestart(t *testing.T) {
 	}
 	defer s2.Close()
 	h2 := newDHWith(t, s2)
-	h2.f = h.f // same chat
-	h2.b.tg = h.f
+	h2.b.tg = h.f // same chat
 	h2.clock = h.clock.Add(time.Minute)
-	h2.b.Add(ctx, sub("B", "ru"))
+	h2.b.Add(ctx, grab("S01E01"))
 	if err := h2.b.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(h.f.Sent) != 1 || len(h.f.Edits) != 1 || h.f.Edits[0].MsgID != 1 || !strings.Contains(h.f.Edits[0].HTML, "2 subtitles") {
+	if len(h.f.Sent) != 1 || len(h.f.Edits) != 1 || h.f.Edits[0].MsgID != 1 || !strings.Contains(h.f.Edits[0].HTML, "2 events") {
 		t.Fatalf("sent = %+v edits = %+v", h.f.Sent, h.f.Edits)
 	}
 }
@@ -248,8 +296,8 @@ func TestEditFailureRetried(t *testing.T) {
 	if len(h.f.Edits) != 1 || !strings.Contains(h.f.Edits[0].HTML, "2 subtitles") {
 		t.Fatalf("edits = %+v", h.f.Edits)
 	}
-	if p, _ := h.s.PendingDigests(); len(p) != 0 {
-		t.Fatalf("not closed after edit: %v", p)
+	if all, _ := h.s.AllDigestEvents(); len(all) != 0 {
+		t.Fatalf("not closed after edit: %v", all)
 	}
 }
 
@@ -273,20 +321,21 @@ func TestDeletedMessageIsReposted(t *testing.T) {
 	}
 }
 
-func TestFlushFailureDoesNotBlockOtherKeys(t *testing.T) {
+func TestLegacyPerKindMessagesAreDropped(t *testing.T) {
 	h := newDH(t)
 	ctx := context.Background()
-	h.b.Add(ctx, Event{App: "Radarr", Kind: "Grab", Key: "Radarr/Grab", Title: "R1"})
-	h.b.Add(ctx, sub("S1", "en"))
-	h.b.Add(ctx, Event{App: "Radarr", Kind: "Grab", Key: "Radarr/Grab", Title: "R2"})
-	h.b.Add(ctx, sub("S2", "en"))
-	h.f.FailNext = errors.New("429")
-	if err := h.b.Flush(ctx); err == nil {
-		t.Fatal("want error")
+	// State left by v0.1.2 (one live message per app+kind).
+	h.s.SaveDigestMessage(store.DigestMessage{Key: "Sonarr/Grab", MsgID: 99, FirstAt: h.clock, LastAt: h.clock})
+	h.s.AddDigestEvent(store.DigestEvent{Key: "Sonarr/Grab", App: "Sonarr", Kind: "Grab", Body: []byte(`{"App":"Sonarr","Kind":"Grab","Key":"Sonarr/Grab","Title":"X"}`), ReceivedAt: h.clock})
+	if err := h.b.Flush(ctx); err != nil {
+		t.Fatal(err)
 	}
-	// Keys sort: Bazarr/Subtitles fails first, Radarr/Grab still edited.
-	if len(h.f.Edits) != 1 || !strings.Contains(h.f.Edits[0].HTML, "Radarr") {
-		t.Fatalf("edits = %+v", h.f.Edits)
+	if len(h.f.Sent) != 1 || len(h.f.Edits) != 0 {
+		t.Fatalf("sent = %+v edits = %+v", h.f.Sent, h.f.Edits)
+	}
+	m, _ := h.s.DigestMessages()
+	if _, ok := m["Sonarr/Grab"]; ok || len(m) != 1 {
+		t.Fatalf("messages = %+v", m)
 	}
 }
 
@@ -295,16 +344,15 @@ func TestDigestRenderTruncates(t *testing.T) {
 	for i := 0; i < 300; i++ {
 		evs = append(evs, sub(fmt.Sprintf("Фильм <%d> & %s", i, strings.Repeat("x", 40)), "en"))
 	}
-	now := time.Date(2026, 12, 13, 20, 38, 0, 0, nyc)
-	out := RenderDigest(evs, now, now, nyc)
+	out := RenderBurst(evs, h0, h0, nyc)
 	if n := utf8.RuneCountInString(out); n > 4096 {
 		t.Fatalf("len %d > 4096", n)
 	}
 	if !strings.Contains(out, "…and ") || !strings.Contains(out, "&lt;") {
 		t.Fatalf("missing truncation or escaping: %.200q", out)
 	}
-	if !strings.HasPrefix(out, "🎬 Bazarr · 300 subtitles · 20:38–20:38") {
-		t.Fatalf("header: %.80q", out)
+	if !strings.HasPrefix(out, "🎬 Media · 300 events · 20:38–20:38\n<b>Bazarr · 300 subtitles</b>") {
+		t.Fatalf("header: %.120q", out)
 	}
 }
 

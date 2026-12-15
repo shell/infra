@@ -70,23 +70,29 @@ for the secret from the Secrets section.
   Enable only the problem types (Download failed, Warning, Error, Disk full,
   Queue paused); grabs and imports already come from Sonarr/Radarr. Failure
   and warning notifications are sent immediately, the rest are digested.
+- **Prowlarr**: no connection. Its grab notifications duplicate the ones
+  Sonarr/Radarr send (which already name the indexer and Prowlarr), and the bot
+  does not parse Prowlarr's format.
 - **Seerr**: Settings → Notifications → Webhook.
   - URL: `http://192.168.10.230:8095/hooks/seerr`
   - Authorization header: `Bearer <WEBHOOK_SECRET>`
   - Payload: default JSON.
   - Types: enable the same types as the current Telegram agent.
 
-**How media messages behave**: the first event of an app and kind (e.g.
-Sonarr grabs) posts at once. Further events of the same kind are folded into
-that message by editing it, every few seconds, so a season grab is one message
-that grows. The message is finished after `digest_window` (3m) without a new
-event, or after 30 minutes; the next event starts a new one. Telegram notifies
-only for the first post, not for edits.
+**How media messages behave**: all media apps share one message per burst.
+The first event posts at once; every later event, from any app, is folded into
+that message by editing it every few seconds, grouped by app and kind (e.g.
+"Sonarr · 12 grabbed" with the episodes listed). The burst ends after
+`digest_window` (3m) without a new event, or after 30 minutes; the next event
+starts a new message. Telegram notifies only for the first post, not for
+edits, so urgent events (health issues, manual interaction required, SABnzbd
+failures, "now available") that join an open burst also get a short reply to
+the burst message, which does notify.
 
 **Verify and cut over**
 
-1. Press each app's **Test** button. A message should land immediately in
-   🎬 Media.
+1. Press each app's **Test** button. A message should land in 🎬 Media within
+   a few seconds (a new message, or the open burst message updates).
 2. If nothing arrives, run `docker logs notify-bot` on monitor and check the
    response code. A 401 means a wrong secret. A 400 means the payload shape
    differs from the parser fixtures: capture the body, fix

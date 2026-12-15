@@ -18,8 +18,8 @@ grafana_url: https://grafana.sf.penk.in
 # Provisioned in cluster/monitor/grafana/config/provisioning/datasources/datasource.yml
 grafana_loki_uid: loki
 
-# Live digest: a media message keeps updating until 3m pass without a new
-# event of the same app+kind (max 30m per message).
+# Media burst: one message for all media apps keeps updating until 3m pass
+# without a new event (max 30m per message).
 digest_window: 3m
 
 # Instance IP -> host name (ansible/inventory/hosts.yml)

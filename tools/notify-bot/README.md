@@ -1,7 +1,7 @@
 # notify-bot
 
 Telegram bot that turns Alertmanager alerts and media-stack webhooks (Sonarr/Radarr, Bazarr, Seerr, SABnzbd via Apprise) into forum-topic messages.
-Alerts get a thread per alert with ack/silence buttons and log context from Loki; media events post at once and later events of the same app and kind are folded into that message by editing it (a live digest, closed after `digest_window` without new events, or after 30 minutes).
+Alerts get a thread per alert with ack/silence buttons and log context from Loki; media events from all apps share one live message per burst: the first event posts at once, later ones are folded in by editing it, and the burst closes after `digest_window` without new events (or after 30 minutes).
 It uses Telegram long polling only, with state in SQLite.
 
 ## Routes and auth

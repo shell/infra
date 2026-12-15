@@ -188,6 +188,36 @@ func TestDigestMessagesLifecycle(t *testing.T) {
 	}
 }
 
+func TestAllDigestEventsAndClear(t *testing.T) {
+	s, _ := openTemp(t)
+	base := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	s.AddDigestEvent(DigestEvent{Key: "b", App: "x", Kind: "k", Body: []byte(`{}`), ReceivedAt: base.Add(time.Second)})
+	s.AddDigestEvent(DigestEvent{Key: "a", App: "x", Kind: "k", Body: []byte(`{}`), ReceivedAt: base})
+	s.SaveDigestMessage(DigestMessage{Key: "media", MsgID: 3, FirstAt: base, LastAt: base})
+	s.SaveDigestMessage(DigestMessage{Key: "old", MsgID: 4, FirstAt: base, LastAt: base})
+	all, err := s.AllDigestEvents()
+	if err != nil || len(all) != 2 || all[0].Key != "a" || all[1].Key != "b" {
+		t.Fatalf("all = %+v %v", all, err)
+	}
+	if err := s.DeleteDigestMessage("old"); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := s.DigestMessages(); len(m) != 1 || m["media"].MsgID != 3 {
+		t.Fatalf("messages = %+v", m)
+	}
+	if all, _ := s.AllDigestEvents(); len(all) != 2 {
+		t.Fatalf("DeleteDigestMessage touched events: %+v", all)
+	}
+	if err := s.ClearDigests(); err != nil {
+		t.Fatal(err)
+	}
+	all, _ = s.AllDigestEvents()
+	m, _ := s.DigestMessages()
+	if len(all) != 0 || len(m) != 0 {
+		t.Fatalf("after clear: events=%d messages=%d", len(all), len(m))
+	}
+}
+
 func TestLatestThreadAnyStatus(t *testing.T) {
 	s, _ := openTemp(t)
 	if got, err := s.LatestThread("g1"); got != nil || err != nil {
