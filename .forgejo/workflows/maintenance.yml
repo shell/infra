@@ -99,8 +99,8 @@ jobs:
               set -- "$@" -l "$LIMIT"
             else
               case "$playbook" in
-                # These probe maybe_offline hosts themselves: cleaned when on, skipped when off
-                docker-cleanup|host-cleanup|maintenance-all) ;;
+                # These probe maybe_offline hosts themselves: run when on, skipped when off
+                docker-cleanup|host-cleanup|maintenance-all|update-systems) ;;
                 # Everything else would fail as unreachable when a maybe_offline host is off
                 *) set -- "$@" -l 'all:!maybe_offline' ;;
               esac

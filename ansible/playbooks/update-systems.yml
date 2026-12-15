@@ -6,13 +6,42 @@
 #   Single host:  ansible-playbook playbooks/update-systems.yml -l servarr -K
 #   Dry run:      ansible-playbook playbooks/update-systems.yml -K --check
 #   With notify:  ansible-playbook playbooks/update-systems.yml -K -e notify_telegram=true
+#
+# Stacks are restarted (compose up -d) when the host reboots OR when the
+# upgrade restarted the Docker daemon (docker-ce/containerd upgrades do):
+# containers that exited during the daemon restart are not always brought
+# back by their restart policy. Container health is checked on every host.
 
 - name: Update systems with rolling reboots
   hosts: docker_hosts
   become: true
   serial: 1
+  # Facts are not used; gathering them would fail on a powered-off
+  # maybe_offline host before the probe below can skip it
+  gather_facts: false
 
   tasks:
+    # maybe_offline hosts (inventory) are updated when on, skipped when off,
+    # instead of failing as unreachable (which aborts a serial: 1 run)
+    - name: Check whether maybe-offline host is powered on
+      ansible.builtin.wait_for_connection:
+        timeout: 10
+      register: _power_probe
+      ignore_errors: true
+      check_mode: false  # read-only; otherwise --check skips it and hits the unreachable host
+      when: expected_offline | default(false) | bool
+
+    - name: Skip powered-off host
+      ansible.builtin.meta: end_host
+      when: _power_probe is failed
+
+    # Compared after the upgrade to detect a Docker daemon restart
+    - name: Record Docker daemon start time before upgrade
+      ansible.builtin.command: systemctl show docker --property=ActiveEnterTimestampMonotonic --value
+      register: docker_started_before
+      changed_when: false
+      check_mode: false
+
     - name: Update apt cache
       ansible.builtin.apt:
         update_cache: yes
@@ -35,16 +64,27 @@
         autoremove: yes
         purge: yes
 
+    - name: Record Docker daemon start time after upgrade
+      ansible.builtin.command: systemctl show docker --property=ActiveEnterTimestampMonotonic --value
+      register: docker_started_after
+      changed_when: false
+      check_mode: false
+
     - name: Check if reboot is required
       ansible.builtin.stat:
         path: /var/run/reboot-required
       register: reboot_required
+
+    - name: Work out whether stacks need restarting
+      ansible.builtin.set_fact:
+        docker_restarted: "{{ docker_started_before.stdout != docker_started_after.stdout }}"
 
     - name: Display upgrade summary
       ansible.builtin.debug:
         msg:
           - "Host: {{ inventory_hostname }}"
           - "Reboot required: {{ reboot_required.stat.exists }}"
+          - "Docker daemon restarted by upgrade: {{ docker_restarted }}"
 
     # --- Reboot sequence (only if needed) ---
     - name: Stop docker compose stacks before reboot
@@ -75,20 +115,20 @@
       delay: 5
       changed_when: false
       become: false
-      when: reboot_required.stat.exists
+      when: reboot_required.stat.exists or docker_restarted | bool
 
-    - name: Start docker compose stacks after reboot
+    - name: Start docker compose stacks after reboot or Docker restart
       ansible.builtin.shell: |
         cd "{{ base_path }}/{{ item }}"
         docker compose up -d
       loop: "{{ docker_compose_dirs }}"
       become: false
-      when: reboot_required.stat.exists
+      when: reboot_required.stat.exists or docker_restarted | bool
 
     - name: Wait for containers to stabilize
       ansible.builtin.pause:
         seconds: "{{ system_update.health_check_delay }}"
-      when: reboot_required.stat.exists
+      when: reboot_required.stat.exists or docker_restarted | bool
 
     - name: Verify containers are running
       ansible.builtin.shell: |
@@ -104,13 +144,12 @@
         docker ps --format "table {{ '{{' }}.Names{{ '}}' }}\t{{ '{{' }}.Status{{ '}}' }}" | head -20
       register: container_check
       become: false
-      when: reboot_required.stat.exists
       changed_when: false
 
-    - name: Display post-reboot container status
+    - name: Display container status
       ansible.builtin.debug:
         msg: "{{ container_check.stdout_lines }}"
-      when: reboot_required.stat.exists and container_check.stdout_lines is defined
+      when: container_check is not skipped
 
     - name: Send Telegram notification
       ansible.builtin.uri:
@@ -123,6 +162,7 @@
           text: |
             System Update: {{ inventory_hostname }}
             Reboot: {{ 'yes' if reboot_required.stat.exists else 'no' }}
+            Docker restarted: {{ 'yes' if docker_restarted | bool else 'no' }}
           parse_mode: HTML
         status_code: 200
       become: false
