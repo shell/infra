@@ -134,6 +134,23 @@
       when: item.stdout is defined
       no_log: true
 
+    # Images built by Forgejo Actions (e.g. notify-bot) live in the Forgejo
+    # registry, which needs a login: the instance sets REQUIRE_SIGNIN_VIEW, so
+    # there is no anonymous pull. A stack that uses such an image carries a
+    # read-only (package: Read) token as FORGEJO_REGISTRY_TOKEN in its .env.enc;
+    # log in with it before compose pulls. Runs as the deploy user, the same
+    # user that runs `docker compose` below.
+    - name: Log in to the Forgejo container registry
+      ansible.builtin.command:
+        cmd: docker login git.sf.penk.in --username vlad --password-stdin
+        stdin: "{{ item.stdout | regex_search('(?m)^FORGEJO_REGISTRY_TOKEN=\"?([^\"\\n]+)\"?$', '\\1') | first }}"
+      loop: "{{ decrypted_env.results }}"
+      when:
+        - item.stdout is defined
+        - item.stdout is search('(?m)^FORGEJO_REGISTRY_TOKEN=.')
+      changed_when: false
+      no_log: true
+
     - name: Find encrypted secret config files
       ansible.builtin.find:
         # Only the dirs being deployed (every secret lives inside a service dir)

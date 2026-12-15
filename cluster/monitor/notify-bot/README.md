@@ -32,13 +32,16 @@ shared. It lives only in `.env.enc`.
 ## Secrets
 
 Set `TELEGRAM_BOT_TOKEN` (the existing bot), `TELEGRAM_CHAT_ID` (the
-forum supergroup ID), and `WEBHOOK_SECRET`.
+forum supergroup ID), `WEBHOOK_SECRET`, and `FORGEJO_REGISTRY_TOKEN` (see
+Registry access below).
 
 1. `cp cluster/monitor/notify-bot/.env.example cluster/monitor/notify-bot/.env`
-2. Generate the secret with `openssl rand -hex 32` and fill in all three values.
+2. Generate the secret with `openssl rand -hex 32` and fill in all values.
 3. Run `scripts/encrypt-secrets.sh`. It finds every `.env` under `cluster/`
    and runs `sops --encrypt` into a sibling `.env.enc`, skipping any that
-   already exist (to change one later, use `sops cluster/monitor/notify-bot/.env.enc`).
+   already exist. To change one later, always pass the dotenv type, or sops
+   rewrites numbers such as the chat ID in scientific notation:
+   `EDITOR=vim sops --input-type dotenv --output-type dotenv cluster/monitor/notify-bot/.env.enc`
 4. Commit `.env.enc` only. `.env` is gitignored.
 5. The same `WEBHOOK_SECRET` value goes into `NOTIFY_BOT_SECRET` of the
    `prometheus` stack (`cluster/monitor/prometheus/.env.enc`).
@@ -92,13 +95,17 @@ step 8, so steps 1-7 can be done at leisure.
    chat ID and the Alerts, Media and Reports topic IDs.
 2. **Release the image**: push tag `notify-bot/v0.1.0` (see Releasing a new
    version), then pin `image:` in `compose.yml` to `:v0.1.0@sha256:<digest>`.
-3. **Registry access**: in Forgejo → Packages → `notify-bot` → Settings, make
-   the package **public** (recommended: the image holds no secrets).
-   Otherwise run `docker login git.sf.penk.in` on monitor with a read-only
-   token, or Deploy cannot pull it.
+3. **Registry access**: Forgejo sets `REQUIRE_SIGNIN_VIEW`, so there is no
+   anonymous pull, and packages have no visibility switch of their own. Create
+   a read-only token (avatar → Settings → Applications, permission
+   **package: Read** only) and add it as `FORGEJO_REGISTRY_TOKEN` to
+   `cluster/monitor/notify-bot/.env.enc`. Deploy logs in to `git.sf.penk.in`
+   as `vlad` with it before `docker compose` pulls
+   (`ansible/playbooks/deploy.yml`, "Log in to the Forgejo container
+   registry").
 4. **Bot config and secrets**: fill `topics.*` in `config.yml` and set
    `TELEGRAM_CHAT_ID` in `cluster/monitor/notify-bot/.env.enc` (see Secrets).
-5. **Alertmanager secrets**: `sops cluster/monitor/prometheus/.env.enc` and
+5. **Alertmanager secrets**: `sops --input-type dotenv --output-type dotenv cluster/monitor/prometheus/.env.enc` and
    - set `TELEGRAM_CHAT_ID` to the new supergroup ID. This one value drives
      both the Alertmanager fallback route (`NotifyBotDown`,
      `NotifyBotDeliveryFailing`) and the PVE backup-failure webhook;
