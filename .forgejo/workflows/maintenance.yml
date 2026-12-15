@@ -48,7 +48,7 @@ jobs:
     env:
       SF_TELEGRAM_BOT_TOKEN: ${{ secrets.SF_TELEGRAM_BOT_TOKEN }}
       SF_TELEGRAM_CHAT_ID: ${{ secrets.SF_TELEGRAM_CHAT_ID }}
-      SF_TELEGRAM_REPORTS_TOPIC_ID: ${{ secrets.SF_TELEGRAM_REPORTS_TOPIC_ID }}
+      SF_TELEGRAM_REPORTS_TOPIC_ID: ${{ vars.SF_TELEGRAM_REPORTS_TOPIC_ID }}
     steps:
       - uses: actions/checkout@v7
 
