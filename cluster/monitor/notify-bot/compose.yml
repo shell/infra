@@ -1,6 +1,6 @@
 services:
   notify-bot:
-    image: git.sf.penk.in/vlad/notify-bot:v0.1.2@sha256:f964770e9317f7ed0647465266d83997a65c40b3d1c69e4abf97e8dd8c7ca26f
+    image: git.sf.penk.in/vlad/notify-bot:v0.1.3@sha256:9e44885d68542bc6676067fc90576c3eb0ecc07f8bd4c6bbfea7786aaf80ff8c
     container_name: notify-bot
     # /mnt/data/notify-bot is created 1000:1000 by deploy.yml (compose_data_dirs)
     user: "1000:1000"
