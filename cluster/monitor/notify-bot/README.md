@@ -6,7 +6,10 @@ context and silence buttons) and *arr/Seerr/Bazarr media webhooks (digested),
 and posts them into one Telegram supergroup with three topics: Alerts, Media,
 Reports. Long polling only; no Telegram webhook.
 
-Listens on `:8080` in the container, published as `192.168.10.230:8095`.
+Listens on `:8095` in the container, published as `192.168.10.230:8095`.
+Keep both ports equal: Docker DNATs the published port to the container port
+before UFW's route rules run, so a rule for 8095 would never match traffic
+headed for container port 8080 (Sonarr's Test then just hangs).
 UFW allows servarr only (`ansible/inventory/host_vars/monitor.yml`).
 Alertmanager reaches it over the `monitoring` Docker network.
 

@@ -8,7 +8,7 @@ topics:
   media: 3     # 🎬 Media
   reports: 4   # 📋 Reports (same id in group_vars/proxmox.yml and SF_TELEGRAM_REPORTS_TOPIC_ID)
 
-listen: ":8080"
+listen: ":8095"  # same port inside and outside: UFW route rules see the container port (README)
 db_path: /data/notify-bot.db
 timezone: America/Los_Angeles
 

@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     ports:
       # *arr webhooks from servarr; UFW allows that host only (host_vars/monitor.yml)
-      - 8095:8080
+      - 8095:8095
     environment:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:?set in .env.enc}
       - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:?set in .env.enc}
@@ -16,7 +16,7 @@ services:
       - ./config.yml:/config/config.yml:ro
       - /mnt/data/notify-bot:/data
     healthcheck:
-      test: ["CMD", "/notify-bot", "-healthcheck"]
+      test: ["CMD", "/notify-bot", "-healthcheck", "-addr", "127.0.0.1:8095"]
       interval: 30s
       timeout: 5s
       retries: 3

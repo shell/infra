@@ -17,7 +17,7 @@ templates:
 receivers:
   - name: 'notify-bot'
     webhook_configs:
-      - url: http://notify-bot:8080/alertmanager
+      - url: http://notify-bot:8095/alertmanager
         send_resolved: true
         http_config:
           authorization:

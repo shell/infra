@@ -46,7 +46,7 @@ scrape_configs:
 
   - job_name: 'notify-bot'
     static_configs:
-      - targets: ['notify-bot:8080']
+      - targets: ['notify-bot:8095']
 
   - job_name: 'vm-linux-boxes'
     honor_timestamps: true
