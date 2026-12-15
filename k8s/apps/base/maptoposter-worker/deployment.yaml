@@ -9,8 +9,10 @@ metadata:
   labels:
     app: maptoposter-worker
 spec:
-  # Cutover step 2: one pod until the end-to-end check passes, then 4.
-  replicas: 1
+  # 2 while diffler is down (Dec 2026): all pods land on t1j next to
+  # Overpass (up to 12Gi), so 2 x 8Gi is the most that fits. Go to 4
+  # (2 per node) once diffler is back, then roll the pods to rebalance.
+  replicas: 2
   revisionHistoryLimit: 3
   strategy:
     type: RollingUpdate
