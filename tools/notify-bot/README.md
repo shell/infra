@@ -1,6 +1,6 @@
 # notify-bot
 
-Telegram bot that turns Alertmanager alerts and media-stack webhooks (Sonarr/Radarr, Bazarr, Seerr) into forum-topic messages.
+Telegram bot that turns Alertmanager alerts and media-stack webhooks (Sonarr/Radarr, Bazarr, Seerr, SABnzbd via Apprise) into forum-topic messages.
 Alerts get a thread per alert with ack/silence buttons and log context from Loki; media events are batched into digests.
 It uses Telegram long polling only, with state in SQLite.
 
@@ -9,7 +9,7 @@ It uses Telegram long polling only, with state in SQLite.
 | Route | Purpose |
 | --- | --- |
 | `POST /alertmanager` | Alertmanager webhook |
-| `POST /hooks/arr`, `/hooks/bazarr`, `/hooks/seerr` | Media webhooks |
+| `POST /hooks/arr`, `/hooks/bazarr`, `/hooks/seerr`, `/hooks/apprise/sabnzbd` | Media webhooks |
 | `GET /healthz`, `GET /metrics` | Health and Prometheus metrics (no auth) |
 
 Every other route requires `Authorization: Bearer <WEBHOOK_SECRET>` or HTTP Basic with password `<WEBHOOK_SECRET>` (any username). Otherwise 401.

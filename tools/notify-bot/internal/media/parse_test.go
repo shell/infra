@@ -121,3 +121,51 @@ func TestErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestParseApprise(t *testing.T) {
+	for name, tc := range map[string]struct {
+		body string
+		want Event
+	}{
+		"failure is immediate": {
+			`{"version":"1.0","title":"SABnzbd: Download Failed","message":"Show.S01E01.1080p - Unpacking failed","type":"failure"}`,
+			Event{App: "SABnzbd", Kind: "Download Failed", Key: "SABnzbd/Download Failed", Title: "Show.S01E01.1080p - Unpacking failed", Immediate: true},
+		},
+		"warning is immediate": {
+			`{"title":"Warning","message":"Disk almost full","type":"warning"}`,
+			Event{App: "SABnzbd", Kind: "Warning", Key: "SABnzbd/Warning", Title: "Disk almost full", Immediate: true},
+		},
+		"success is batched": {
+			`{"title":"SABnzbd: Job finished","message":"Show.S01E02","type":"success"}`,
+			Event{App: "SABnzbd", Kind: "Job finished", Key: "SABnzbd/Job finished", Title: "Show.S01E02"},
+		},
+		"no title falls back to the type": {
+			`{"message":"Queue finished","type":"info"}`,
+			Event{App: "SABnzbd", Kind: "Info", Key: "SABnzbd/Info", Title: "Queue finished"},
+		},
+		"no title or type": {
+			`{"message":"hello"}`,
+			Event{App: "SABnzbd", Kind: "Message", Key: "SABnzbd/Message", Title: "hello"},
+		},
+		"type is case-insensitive": {
+			`{"title":"Error","message":"x","type":"FAILURE"}`,
+			Event{App: "SABnzbd", Kind: "Error", Key: "SABnzbd/Error", Title: "x", Immediate: true},
+		},
+	} {
+		got, err := ParseApprise("SABnzbd", []byte(tc.body))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got != tc.want {
+			t.Errorf("%s: got %+v want %+v", name, got, tc.want)
+		}
+	}
+}
+
+func TestParseAppriseErrors(t *testing.T) {
+	for _, body := range []string{`not json`, `{}`, ``, `{"title":"only a title"}`} {
+		if _, err := ParseApprise("SABnzbd", []byte(body)); err == nil {
+			t.Errorf("%q: expected error", body)
+		}
+	}
+}

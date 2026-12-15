@@ -140,6 +140,20 @@ func TestOtherMediaRoutes(t *testing.T) {
 	}
 }
 
+func TestAppriseSABnzbdRoute(t *testing.T) {
+	h := newHarness(t)
+	body := `{"title":"SABnzbd: Download Failed","message":"X - Unpacking failed","type":"failure"}`
+	if rec := h.do("POST", "/hooks/apprise/sabnzbd", body, bearer); rec.Code != http.StatusNoContent {
+		t.Fatalf("got %d: %s", rec.Code, rec.Body)
+	}
+	if rec := h.do("POST", "/hooks/apprise/sabnzbd", body, nil); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("no auth: got %d", rec.Code)
+	}
+	if rec := h.do("POST", "/hooks/apprise/unknown", body, bearer); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown app: got %d", rec.Code)
+	}
+}
+
 func TestEngineErrorIs503(t *testing.T) {
 	h := newHarness(t)
 	h.f.FailNext = errors.New("telegram down")
@@ -155,7 +169,7 @@ func TestEngineErrorIs503(t *testing.T) {
 
 func TestBadJSONIs400(t *testing.T) {
 	h := newHarness(t)
-	for _, p := range []string{"/alertmanager", "/hooks/arr", "/hooks/bazarr", "/hooks/seerr"} {
+	for _, p := range []string{"/alertmanager", "/hooks/arr", "/hooks/bazarr", "/hooks/seerr", "/hooks/apprise/sabnzbd"} {
 		if rec := h.do("POST", p, "{not json", bearer); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: got %d", p, rec.Code)
 		}

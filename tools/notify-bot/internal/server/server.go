@@ -29,6 +29,9 @@ const maxBody = 1 << 20
 
 const pingTimeout = 2 * time.Second
 
+// appriseApps maps /hooks/apprise/<slug> to the app name shown in messages.
+var appriseApps = map[string]string{"sabnzbd": "SABnzbd"}
+
 type server struct {
 	secret   []byte
 	store    *store.Store
@@ -70,6 +73,11 @@ func New(cfg *config.Config, s *store.Store, ready func() bool, e *alerts.Engine
 	mux.Handle("POST /hooks/arr", srv.webhook("arr", false, srv.media(media.ParseArr)))
 	mux.Handle("POST /hooks/bazarr", srv.webhook("bazarr", false, srv.media(media.ParseBazarr)))
 	mux.Handle("POST /hooks/seerr", srv.webhook("seerr", false, srv.media(media.ParseSeerr)))
+	// Apprise json:// senders, one fixed route per app (bounded metric labels).
+	for slug, app := range appriseApps {
+		mux.Handle("POST /hooks/apprise/"+slug, srv.webhook("apprise_"+slug, false,
+			srv.media(func(b []byte) (media.Event, error) { return media.ParseApprise(app, b) })))
+	}
 	mux.HandleFunc("GET /healthz", srv.healthz)
 	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
 	return mux

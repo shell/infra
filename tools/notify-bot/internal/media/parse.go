@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"strings"
+
+	"git.sf.penk.in/vlad/infra/tools/notify-bot/internal/render"
 )
 
 // Event is a normalized media notification.
@@ -200,5 +203,38 @@ func ParseSeerr(body []byte) (Event, error) {
 	case "MEDIA_AVAILABLE", "MEDIA_FAILED", "TEST_NOTIFICATION":
 		e.Immediate = true
 	}
+	return e, nil
+}
+
+// ParseApprise parses an Apprise json:// body ({"title","message","type"})
+// from app, e.g. SABnzbd. The title (minus an "<app>: " prefix) is the kind,
+// so each notification type gets its own digest; failure and warning types
+// are sent immediately.
+func ParseApprise(app string, body []byte) (Event, error) {
+	var p struct {
+		Title   string `json:"title"`
+		Message string `json:"message"`
+		Type    string `json:"type"`
+	}
+	if err := json.Unmarshal(body, &p); err != nil {
+		return Event{}, fmt.Errorf("apprise payload: %w", err)
+	}
+	if p.Message == "" {
+		return Event{}, errors.New("apprise payload: missing message")
+	}
+	typ := strings.ToLower(strings.TrimSpace(p.Type))
+	kind := strings.TrimSpace(p.Title)
+	if prefix := app + ":"; len(kind) >= len(prefix) && strings.EqualFold(kind[:len(prefix)], prefix) {
+		kind = strings.TrimSpace(kind[len(prefix):])
+	}
+	if kind == "" && typ != "" {
+		kind = strings.ToUpper(typ[:1]) + typ[1:]
+	}
+	if kind == "" {
+		kind = "Message"
+	}
+	e := newEvent(app, render.Clip(kind, 64))
+	e.Title = p.Message
+	e.Immediate = typ == "failure" || typ == "warning"
 	return e, nil
 }

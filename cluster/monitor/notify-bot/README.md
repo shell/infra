@@ -2,7 +2,7 @@
 
 Telegram notification bot on the monitor VM (source: `tools/notify-bot/`).
 It receives Alertmanager webhooks (threaded alert messages with Loki log
-context and silence buttons) and *arr/Seerr/Bazarr media webhooks (digested),
+context and silence buttons) and *arr/Seerr/Bazarr/SABnzbd media webhooks (digested),
 and posts them into one Telegram supergroup with three topics: Alerts, Media,
 Reports. Long polling only; no Telegram webhook.
 
@@ -65,6 +65,11 @@ for the secret from the Secrets section.
     On Manual Interaction Required.
 - **Bazarr**: Settings → Notifications → Apprise URL:
   `json://arr:<WEBHOOK_SECRET>@192.168.10.230:8095/hooks/bazarr`
+- **SABnzbd**: Config → Notifications → Apprise → enable, URL:
+  `json://arr:<WEBHOOK_SECRET>@192.168.10.230:8095/hooks/apprise/sabnzbd`.
+  Enable only the problem types (Download failed, Warning, Error, Disk full,
+  Queue paused); grabs and imports already come from Sonarr/Radarr. Failure
+  and warning notifications are sent immediately, the rest are digested.
 - **Seerr**: Settings → Notifications → Webhook.
   - URL: `http://192.168.10.230:8095/hooks/seerr`
   - Authorization header: `Bearer <WEBHOOK_SECRET>`
@@ -80,7 +85,7 @@ for the secret from the Secrets section.
    differs from the parser fixtures: capture the body, fix
    `tools/notify-bot/internal/media` and its testdata, release a new
    `notify-bot/v*` tag, and bump the compose pin (see Releasing a new version).
-3. Network: Sonarr, Radarr and Seerr share the `piavpn` container's network.
+3. Network: Sonarr, Radarr, Seerr and SABnzbd share the `piavpn` container's network.
    Their requests reach `192.168.10.230` only if `PIA_LOCAL_NETWORK` in
    `cluster/servarr/servarr/.env.enc` covers `192.168.10.0/24` (the example
    value `192.168.0.0/16` does). Traffic arrives from servarr
