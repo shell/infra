@@ -31,8 +31,7 @@ services:
       - posters:/posters  # rendered PNGs; never pruned automatically
     labels:
       - "traefik.enable=true"
-      # maptoposter-next only bridges the cutover; drop it afterwards
-      - "traefik.http.routers.maptoposter.rule=Host(`maptoposter.penk.in`) || Host(`maptoposter-next.penk.in`)"
+      - "traefik.http.routers.maptoposter.rule=Host(`maptoposter.penk.in`)"
       - "traefik.http.routers.maptoposter.entrypoints=https"
       - "traefik.http.routers.maptoposter.tls.certresolver=cloudflare"
       - "traefik.http.services.maptoposter.loadbalancer.server.port=5000"
