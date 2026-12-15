@@ -111,12 +111,12 @@ resource "cloudflare_dns_record" "umami_penkin" {
   zone_id = var.zone_id
 }
 
-# Temporary hostname for the new maptoposter API while it is verified next to
-# the old cluster app. At cutover maptoposter.penk.in moves here and this goes.
-resource "cloudflare_dns_record" "maptoposter_next_penkin" {
-  comment = "maptoposter API (new) on Hostinger VPS"
+# maptoposter API + job queue; render workers in the home cluster pull jobs
+# from it. Was a CNAME to the k8s tunnel (see moved.tf).
+resource "cloudflare_dns_record" "maptoposter_penkin" {
+  comment = "maptoposter API on Hostinger VPS"
   content = local.vps_ip
-  name    = "maptoposter-next.penk.in"
+  name    = "maptoposter.penk.in"
   proxied = true
   ttl     = 1
   type    = "A"

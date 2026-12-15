@@ -82,3 +82,11 @@ moved {
   from = cloudflare_record.maptoposter_tunnel
   to   = cloudflare_dns_record.maptoposter_tunnel
 }
+
+# maptoposter.penk.in: tunnel CNAME -> VPS A record. Moving the address keeps
+# it one record (updated, or replaced destroy-first) instead of a create that
+# would collide with the existing CNAME.
+moved {
+  from = cloudflare_dns_record.maptoposter_tunnel
+  to   = cloudflare_dns_record.maptoposter_penkin
+}

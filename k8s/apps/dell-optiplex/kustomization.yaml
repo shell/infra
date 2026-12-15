@@ -3,7 +3,6 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - namespace-apps-internal.yaml
-  - maptoposter-web
   - maptoposter-worker
   - overpass
   - stirling-pdf

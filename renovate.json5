@@ -144,8 +144,8 @@
     {
       // Your own image, released by you: nothing upstream to track, and
       // Renovate can't see private ghcr.io packages with its no-scope token
-      description: 'maptoposter-web: own private image (lookup fails without ghcr creds)',
-      matchDepNames: ['ghcr.io/shell/maptoposter-web'],
+      description: 'maptoposter api/worker: own private images (lookup fails without ghcr creds)',
+      matchDepNames: ['ghcr.io/shell/maptoposter-api', 'ghcr.io/shell/maptoposter-worker'],
       enabled: false,
     },
     {

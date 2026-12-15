@@ -62,7 +62,7 @@ spec:
           image: ghcr.io/shell/maptoposter-worker:0.1.1
           env:
             - name: API_URL
-              value: https://maptoposter-next.penk.in
+              value: https://maptoposter.penk.in
             - name: WORKER_TOKEN
               valueFrom:
                 secretKeyRef:
