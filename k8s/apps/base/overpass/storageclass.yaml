@@ -1,6 +1,6 @@
 # One replica, pinned to the Longhorn node tagged "overpass" (t1j), for large
 # data that can be re-downloaded (the Overpass clone): no second copy.
-# One-time tag, outside Git (same as longhorn-diffler's "prometheus" tag):
+# One-time tag, outside Git:
 #   kubectl -n longhorn-system patch nodes.longhorn.io t1j --type merge -p '{"spec":{"tags":["overpass"]}}'
 apiVersion: storage.k8s.io/v1
 kind: StorageClass

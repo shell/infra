@@ -1,0 +1,77 @@
+# Grafana Alloy: scrapes the cluster (apiserver, kubelet/cAdvisor, annotated
+# pods and services) and remote-writes to Prometheus on monitor
+# (192.168.10.230:9090). Config: alloy-metrics-config.yaml.
+# Design: docs/superpowers/specs/2026-12-15-k8s-metrics-to-monitor-design.md
+#
+# A Deployment with no PVC, on purpose: the in-cluster Prometheus it replaces
+# was pinned to one node's Longhorn volume and went dark with that node. When a
+# node dies, the ReplicaSet starts a new pod elsewhere after the 5m
+# not-ready eviction (a StatefulSet pod would wait for the dead one to be
+# force-deleted). One replica: two would scrape and send every sample twice.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: alloy-metrics
+  namespace: monitoring
+spec:
+  interval: 1h
+  releaseName: alloy-metrics
+  targetNamespace: monitoring
+  chart:
+    spec:
+      chart: alloy
+      version: "1.16.0"
+      sourceRef:
+        kind: HelmRepository
+        name: grafana
+        namespace: monitoring
+  values:
+    # Scrapes over the network only (kubelet, pod IPs, node IPs): no host
+    # access, so run unprivileged (passes PodSecurity "restricted").
+    # 473 = the image's alloy user.
+    global:
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 473
+        runAsGroup: 473
+        fsGroup: 473
+        seccompProfile:
+          type: RuntimeDefault
+    crds:
+      create: false
+    alloy:
+      configMap:
+        create: false
+        name: alloy-metrics-config
+        key: config.alloy
+      # WAL for remote-write lives on the container filesystem (chart default
+      # /tmp/alloy); lost on restart, which is acceptable for metrics.
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 1Gi
+    controller:
+      type: deployment
+      replicas: 1
+    # Least privilege: what discovery.kubernetes (node, pod, endpointslice)
+    # and the kubelet/apiserver scrapes need. The chart default also grants
+    # cluster-wide read on secrets/configmaps, which this doesn't use.
+    # Both lists end up in one ClusterRole. Keep both non-empty: the chart
+    # concatenates them, and an empty list renders a stray "[]" (invalid YAML).
+    rbac:
+      rules:
+        - apiGroups: [""]
+          resources: ["nodes", "nodes/metrics", "services", "pods"]
+          verbs: ["get", "list", "watch"]
+        - apiGroups: ["discovery.k8s.io"]
+          resources: ["endpointslices"]
+          verbs: ["get", "list", "watch"]
+      clusterRules:
+        - nonResourceURLs: ["/metrics"]
+          verbs: ["get"]

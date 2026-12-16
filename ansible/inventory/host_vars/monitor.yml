@@ -12,13 +12,14 @@ alloy_loki_url: http://127.0.0.1:3100/loki/api/v1/push
 # (monitor's own Alloy pushes to 127.0.0.1; Grafana reads over the Docker
 # network). Loki has no auth, so anything that can reach 3100 can READ all logs.
 # Tailnet clients still get in via ts-router's SNAT (project: SNAT off).
-# k8s nodes (dell-optiplex): the alloy-logs pod (k8s/infrastructure/base/monitoring)
-# pushes from a pod IP that Flannel masquerades to its node's IP.
-loki_push_sources_extra:
+# k8s nodes (dell-optiplex): the alloy-logs / alloy-metrics pods
+# (k8s/infrastructure/base/monitoring) push from pod IPs that Flannel
+# masquerades to their node's IP.
+k8s_node_ips:
   - 192.168.10.20   # prime (control plane)
   - 192.168.10.21   # t1j
   - 192.168.10.22   # diffler
-loki_push_sources: "{{ (groups['monitored'] | difference([inventory_hostname]) | map('extract', hostvars, 'ansible_host') | list) + loki_push_sources_extra }}"
+loki_push_sources: "{{ (groups['monitored'] | difference([inventory_hostname]) | map('extract', hostvars, 'ansible_host') | list) + k8s_node_ips }}"
 
 firewall_rules:
   # Via Traefik (and Homarr direct checks) only
@@ -36,6 +37,8 @@ firewall_rules:
   - { route: true, from: "{{ hostvars['servarr'].ansible_host }}", port: 8095, comment: "notify-bot webhooks from *arr apps" }
   # Loki has no auth: only hosts running Alloy may reach it (see loki_push_sources)
   - { route: true, from: "{{ loki_push_sources }}", port: 3100, comment: "Loki pushes from Alloy agents" }
+  # k8s cluster metrics: alloy-metrics remote-writes to Prometheus (no auth)
+  - { route: true, from: "{{ k8s_node_ips }}", port: 9090, comment: "Prometheus remote-write from k8s Alloy" }
   # Prometheus (container) scrapes targets on this host's own IP. node_exporter
   # is native. The pve-exporter and Alertmanager containers share Prometheus's
   # compose network, so 192.168.10.230:<port> hairpins through docker-proxy

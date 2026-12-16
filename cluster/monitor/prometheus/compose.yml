@@ -8,6 +8,14 @@ services:
       # default "data/" under WORKDIR /prometheus). Rollback target: v2.55.1,
       # the last v2 that can read v3-written blocks.
       - '--storage.tsdb.path=/prometheus/data'
+      # 30 days for everything (was the 15d default). ~0.4 GB/day with the k8s
+      # cluster included; the size cap is a backstop on the 250 GB data disk
+      # against a cardinality blow-up, pruning oldest blocks first.
+      - '--storage.tsdb.retention.time=30d'
+      - '--storage.tsdb.retention.size=100GB'
+      # The k8s cluster's Alloy (alloy-metrics) pushes its scrapes to
+      # /api/v1/write. No auth: UFW only lets the k8s nodes and Traefik reach 9090.
+      - '--web.enable-remote-write-receiver'
     ports:
       - 9090:9090
     user: "1000:1000"

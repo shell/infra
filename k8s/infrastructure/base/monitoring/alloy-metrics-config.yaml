@@ -1,0 +1,297 @@
+# Alloy pipeline for k8s metrics → Prometheus on monitor (remote-write).
+# Mounted by the alloy-metrics HelmRelease (alloy.configMap.name/key); the
+# chart's config-reloader sidecar reloads Alloy when this changes.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alloy-metrics-config
+  namespace: monitoring
+data:
+  config.alloy: |
+    // Grafana Alloy — Kubernetes metrics for cluster dell-optiplex
+    // Managed by Flux: k8s/infrastructure/base/monitoring/alloy-metrics-config.yaml
+    // Design: docs/superpowers/specs/2026-12-15-k8s-metrics-to-monitor-design.md
+    //
+    // Replaces the in-cluster Prometheus (pinned to diffler, removed 2026-12-15).
+    // The scrape jobs below reproduce the ones the prometheus-community chart
+    // generated, with the same job names and labels, so the k8s dashboards and
+    // the Longhorn alert rules keep working unchanged. Jobs that had no targets
+    // (*-slow, kubernetes-services probe, pushgateway) are left out.
+    //
+    //   discovery.kubernetes ─► discovery.relabel ─► prometheus.scrape ─► prometheus.remote_write ─► Prometheus on monitor
+    //
+    // Debug UI: kubectl -n monitoring port-forward deploy/alloy-metrics 12345  →  http://localhost:12345
+    //
+    // Every series gets cluster="dell-optiplex" (external label), so it can be
+    // told apart from the monitor-scraped hosts.
+
+    // ---------------------------------------------------------------------------
+    // Output: Prometheus on monitor (--web.enable-remote-write-receiver).
+    // Samples are buffered in the WAL under the storage path (emptyDir-like,
+    // container fs): a monitor outage of up to ~2h is replayed, a pod restart
+    // loses the buffer. That's fine for metrics.
+    // ---------------------------------------------------------------------------
+    prometheus.remote_write "monitor" {
+      endpoint {
+        url = "http://192.168.10.230:9090/api/v1/write"
+      }
+      external_labels = {
+        cluster = "dell-optiplex",
+      }
+    }
+
+    // Kubernetes API (default/kubernetes Service, https port) — job kubernetes-api-servers
+    discovery.kubernetes "apiserver" {
+      role = "endpointslice"
+      namespaces {
+        names = ["default"]
+      }
+    }
+
+    discovery.relabel "apiserver" {
+      targets = discovery.kubernetes.apiserver.targets
+
+      rule {
+        action        = "keep"
+        source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_service_name", "__meta_kubernetes_endpointslice_port_name"]
+        regex         = "default;kubernetes;https"
+      }
+    }
+
+    prometheus.scrape "apiserver" {
+      job_name          = "kubernetes-api-servers"
+      targets           = discovery.relabel.apiserver.output
+      scheme            = "https"
+      bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+      tls_config {
+        ca_file = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+      }
+      scrape_interval = "1m"
+      forward_to      = [prometheus.remote_write.monitor.receiver]
+    }
+
+    // ---------------------------------------------------------------------------
+    // Kubelet (/metrics) and cAdvisor (/metrics/cadvisor) on every node, :10250
+    // Jobs kubernetes-nodes and kubernetes-nodes-cadvisor.
+    // ---------------------------------------------------------------------------
+    discovery.kubernetes "nodes" {
+      role = "node"
+    }
+
+    discovery.relabel "kubelet" {
+      targets = discovery.kubernetes.nodes.targets
+
+      rule {
+        action = "labelmap"
+        regex  = "__meta_kubernetes_node_label_(.+)"
+      }
+    }
+
+    prometheus.scrape "kubelet" {
+      job_name          = "kubernetes-nodes"
+      targets           = discovery.relabel.kubelet.output
+      scheme            = "https"
+      bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+      tls_config {
+        ca_file              = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+        insecure_skip_verify = true
+      }
+      scrape_interval = "1m"
+      forward_to      = [prometheus.remote_write.monitor.receiver]
+    }
+
+    discovery.relabel "cadvisor" {
+      targets = discovery.kubernetes.nodes.targets
+
+      rule {
+        action = "labelmap"
+        regex  = "__meta_kubernetes_node_label_(.+)"
+      }
+
+      // The chart set metrics_path at job level and copied it into a
+      // metrics_path label; set both here.
+      rule {
+        target_label = "__metrics_path__"
+        replacement  = "/metrics/cadvisor"
+      }
+
+      rule {
+        target_label = "metrics_path"
+        replacement  = "/metrics/cadvisor"
+      }
+    }
+
+    prometheus.scrape "cadvisor" {
+      job_name          = "kubernetes-nodes-cadvisor"
+      targets           = discovery.relabel.cadvisor.output
+      scheme            = "https"
+      bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+      tls_config {
+        ca_file              = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+        insecure_skip_verify = true
+      }
+      scrape_interval = "1m"
+      forward_to      = [prometheus.remote_write.monitor.receiver]
+    }
+
+    // ---------------------------------------------------------------------------
+    // Pods annotated prometheus.io/scrape: "true" — job kubernetes-pods
+    // (Flux controllers, flux-operator, Traefik)
+    // ---------------------------------------------------------------------------
+    discovery.kubernetes "pods" {
+      role = "pod"
+    }
+
+    discovery.relabel "pods" {
+      targets = discovery.kubernetes.pods.targets
+
+      rule {
+        action        = "keep"
+        source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_scrape"]
+        regex         = "true"
+      }
+
+      rule {
+        action        = "drop"
+        source_labels = ["__meta_kubernetes_pod_phase"]
+        regex         = "Pending|Succeeded|Failed|Completed"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_scheme"]
+        regex         = "(https?)"
+        target_label  = "__scheme__"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_path"]
+        regex         = "(.+)"
+        target_label  = "__metrics_path__"
+      }
+
+      // Address = pod IP + prometheus.io/port (IPv4; the cluster has no IPv6)
+      rule {
+        source_labels = ["__meta_kubernetes_pod_annotation_prometheus_io_port", "__meta_kubernetes_pod_ip"]
+        regex         = `(\d+);((([0-9]+?)(\.|$)){4})`
+        replacement   = "$2:$1"
+        target_label  = "__address__"
+      }
+
+      rule {
+        action      = "labelmap"
+        regex       = "__meta_kubernetes_pod_annotation_prometheus_io_param_(.+)"
+        replacement = "__param_$1"
+      }
+
+      rule {
+        action = "labelmap"
+        regex  = "__meta_kubernetes_pod_label_(.+)"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_node_name"]
+        target_label  = "node"
+      }
+    }
+
+    prometheus.scrape "pods" {
+      job_name        = "kubernetes-pods"
+      targets         = discovery.relabel.pods.output
+      honor_labels    = true
+      scrape_interval = "1m"
+      forward_to      = [prometheus.remote_write.monitor.receiver]
+    }
+
+    // ---------------------------------------------------------------------------
+    // Services annotated prometheus.io/scrape: "true" — job kubernetes-service-endpoints
+    // (node-exporter, kube-state-metrics, longhorn-backend, kube-dns)
+    // ---------------------------------------------------------------------------
+    discovery.kubernetes "endpoints" {
+      role = "endpointslice"
+    }
+
+    discovery.relabel "endpoints" {
+      targets = discovery.kubernetes.endpoints.targets
+
+      rule {
+        action        = "keep"
+        source_labels = ["__meta_kubernetes_service_annotation_prometheus_io_scrape"]
+        regex         = "true"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_service_annotation_prometheus_io_scheme"]
+        regex         = "(https?)"
+        target_label  = "__scheme__"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_service_annotation_prometheus_io_path"]
+        regex         = "(.+)"
+        target_label  = "__metrics_path__"
+      }
+
+      rule {
+        source_labels = ["__address__", "__meta_kubernetes_service_annotation_prometheus_io_port"]
+        regex         = `(.+?)(?::\d+)?;(\d+)`
+        replacement   = "$1:$2"
+        target_label  = "__address__"
+      }
+
+      rule {
+        action      = "labelmap"
+        regex       = "__meta_kubernetes_service_annotation_prometheus_io_param_(.+)"
+        replacement = "__param_$1"
+      }
+
+      rule {
+        action = "labelmap"
+        regex  = "__meta_kubernetes_service_label_(.+)"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_namespace"]
+        target_label  = "namespace"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_service_name"]
+        target_label  = "service"
+      }
+
+      rule {
+        source_labels = ["__meta_kubernetes_pod_node_name"]
+        target_label  = "node"
+      }
+    }
+
+    prometheus.scrape "endpoints" {
+      job_name        = "kubernetes-service-endpoints"
+      targets         = discovery.relabel.endpoints.output
+      honor_labels    = true
+      scrape_interval = "1m"
+      forward_to      = [prometheus.remote_write.monitor.receiver]
+    }
+
+    // ---------------------------------------------------------------------------
+    // Alloy's own metrics (remote-write queue, WAL, scrape health), so a broken
+    // pipeline is visible on monitor: job alloy-metrics.
+    // ---------------------------------------------------------------------------
+    prometheus.exporter.self "alloy" { }
+
+    prometheus.scrape "alloy" {
+      job_name        = "alloy-metrics"
+      targets         = prometheus.exporter.self.alloy.targets
+      scrape_interval = "1m"
+      forward_to      = [prometheus.remote_write.monitor.receiver]
+    }

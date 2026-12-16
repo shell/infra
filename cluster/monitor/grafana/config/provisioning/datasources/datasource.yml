@@ -51,10 +51,14 @@ datasources:
   secureJsonData:
     httpHeaderValue1: Token $INFLUXDB_TOKEN
 
+# Same Prometheus as above: since 2026-12-15 the k8s cluster remote-writes its
+# metrics here (alloy-metrics) instead of running its own Prometheus. Kept as a
+# separate datasource only because the k8s dashboards (17626, 315, 15661, ...)
+# reference uid prometheus-k8s.
 - name: dell-optiplex (k8s)
   uid: prometheus-k8s
   type: prometheus
-  url: http://192.168.10.241:9090
+  url: http://prometheus:9090
   isDefault: false
   access: proxy
   editable: true

@@ -3,11 +3,11 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - repository.yaml
-  - storageclass-longhorn-diffler.yaml
-  - prometheus-release.yaml
   - kube-state-metrics-release.yaml
   - node-exporter-release.yaml
   - beszel-agent-daemonset.yaml
   - repository-grafana.yaml
   - alloy-logs-config.yaml
   - alloy-logs-release.yaml
+  - alloy-metrics-config.yaml
+  - alloy-metrics-release.yaml

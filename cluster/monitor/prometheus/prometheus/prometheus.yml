@@ -62,6 +62,7 @@ rule_files:
   - "rules/prometheus.yml"
   - "rules/host.yml"
   - "rules/traefik.yml"
+  - "rules/kubernetes.yml"
 alerting:
   alertmanagers:
     - scheme: http

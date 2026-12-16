@@ -1,9 +1,11 @@
 # https://samber.github.io/awesome-prometheus-alerts/rules
+# ts-router's Traefik only (job="traefik"). The k8s cluster's Traefik is
+# remote-written here too (job="kubernetes-pods", cluster="dell-optiplex").
 groups:
   - name: Traefik
     rules:
     - alert: TraefikServiceDown
-      expr: count(traefik_service_server_up{expected_offline!="true"}) by (service) == 0
+      expr: count(traefik_service_server_up{job="traefik", expected_offline!="true"}) by (service) == 0
       for: 0m
       labels:
         severity: critical
@@ -12,7 +14,7 @@ groups:
         description: 'No healthy backends'
         logs: '{host="ts-router", container="traefik"} |= "{{ $labels.service }}"'
     - alert: TraefikHighHttp4xxErrorRateService
-      expr: sum(rate(traefik_service_requests_total{code=~"4.*"}[3m])) by (service) / sum(rate(traefik_service_requests_total[3m])) by (service) * 100 > 20
+      expr: sum(rate(traefik_service_requests_total{job="traefik", code=~"4.*"}[3m])) by (service) / sum(rate(traefik_service_requests_total{job="traefik"}[3m])) by (service) * 100 > 20
       for: 10m
       labels:
         severity: critical
@@ -23,7 +25,7 @@ groups:
           {{ with printf `sum(increase(traefik_service_requests_total{service="%s"}[10m]))` $labels.service | query }}Last 10m: {{ . | first | value | printf "%.0f" }} requests{{ end }}{{ range printf `sort_desc(sum by (code, method) (increase(traefik_service_requests_total{service="%s",code=~"4.."}[10m])) >= 1)` $labels.service | query }}
           • {{ .Labels.code }} {{ .Labels.method }} ×{{ printf "%.0f" .Value }}{{ end }}
     - alert: TraefikHighHttp5xxErrorRateService
-      expr: sum(rate(traefik_service_requests_total{code=~"5.*", expected_offline!="true"}[3m])) by (service) / sum(rate(traefik_service_requests_total{expected_offline!="true"}[3m])) by (service) * 100 > 20
+      expr: sum(rate(traefik_service_requests_total{job="traefik", code=~"5.*", expected_offline!="true"}[3m])) by (service) / sum(rate(traefik_service_requests_total{job="traefik", expected_offline!="true"}[3m])) by (service) * 100 > 20
       for: 10m
       labels:
         severity: critical
