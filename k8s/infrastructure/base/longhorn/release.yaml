@@ -44,6 +44,10 @@ spec:
     longhornManager:
       serviceAnnotations:
         prometheus.io/scrape: "true"
+        # Metrics are on 9500 only. Without this, endpoint discovery also makes
+        # targets of the manager pod's other container ports (9501-9503:
+        # webhooks, recovery backend) and they show up as down.
+        prometheus.io/port: "9500"
       tolerations:
         - key: workload
           operator: Exists

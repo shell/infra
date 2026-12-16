@@ -289,9 +289,20 @@ data:
     // ---------------------------------------------------------------------------
     prometheus.exporter.self "alloy" { }
 
+    // The exporter's targets carry job="integrations/self", which wins over
+    // job_name: rename it here.
+    discovery.relabel "alloy" {
+      targets = prometheus.exporter.self.alloy.targets
+
+      rule {
+        target_label = "job"
+        replacement  = "alloy-metrics"
+      }
+    }
+
     prometheus.scrape "alloy" {
       job_name        = "alloy-metrics"
-      targets         = prometheus.exporter.self.alloy.targets
+      targets         = discovery.relabel.alloy.output
       scrape_interval = "1m"
       forward_to      = [prometheus.remote_write.monitor.receiver]
     }
