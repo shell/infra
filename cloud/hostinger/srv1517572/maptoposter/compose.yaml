@@ -26,6 +26,9 @@ services:
       PROXY_HOPS: "1"
       CLIENT_IP_HEADER: CF-Connecting-IP
       LOG_LEVEL: INFO
+      # Jobs per visitor per 30 min. Kept below the queue cap (MAX_QUEUE, 20)
+      # so one visitor cannot fill the whole queue.
+      RATE_LIMIT_JOBS: "10"
     volumes:
       - data:/data        # SQLite queue
       - posters:/posters  # rendered PNGs; never pruned automatically
