@@ -6,7 +6,7 @@
 # (docker login ghcr.io with a read:packages token) before `compose pull`.
 services:
   maptoposter-api:
-    image: ghcr.io/shell/maptoposter-api:0.1.0
+    image: ghcr.io/shell/maptoposter-api:0.2.0
     container_name: maptoposter-api
     restart: unless-stopped
     read_only: true
