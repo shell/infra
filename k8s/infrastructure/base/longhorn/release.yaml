@@ -26,6 +26,14 @@ spec:
       defaultDataPath: /var/mnt/longhorn
       defaultReplicaCount: 1
       removeSnapshotsDuringFilesystemTrim: true
+      # When a node goes down, Kubernetes marks its pods Terminating but can't
+      # finish deleting them (the kubelet is gone), so their RWO volume stays
+      # attached to the dead node. A StatefulSet never replaces such a pod, and
+      # a Deployment's replacement can't attach the volume. With this, Longhorn
+      # force-deletes those pods so the volume moves to a node that holds a
+      # healthy replica. Was do-nothing: diffler died 2026-12-14 and
+      # alloy-logs-0 stayed stuck though its replica on t1j was healthy.
+      nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
     persistence:
       defaultClassReplicaCount: 2
     longhornDriver:
