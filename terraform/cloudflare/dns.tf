@@ -162,3 +162,24 @@ resource "cloudflare_dns_record" "loam_wildcard_penkin" {
   type    = "A"
   zone_id = var.zone_id
 }
+
+# Static annamerkurova.com copy on Hostinger VPS: one proxied, one direct
+resource "cloudflare_dns_record" "ann_penkin" {
+  comment = "annamerkurova static site on Hostinger VPS (proxied)"
+  content = local.vps_ip
+  name    = "ann.penk.in"
+  proxied = true
+  ttl     = 1
+  type    = "A"
+  zone_id = var.zone_id
+}
+
+resource "cloudflare_dns_record" "ann2_penkin" {
+  comment = "annamerkurova static site on Hostinger VPS (direct)"
+  content = local.vps_ip
+  name    = "ann2.penk.in"
+  proxied = false
+  ttl     = 300
+  type    = "A"
+  zone_id = var.zone_id
+}

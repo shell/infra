@@ -8,6 +8,7 @@ docker_compose_dirs:
   - umami
   - penk-in
   - maptoposter
+  - annamerkurova
 
 # Docker networks to create before deploying services
 vps_docker_networks:
