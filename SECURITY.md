@@ -4,63 +4,79 @@ This document covers security practices and credential management for the homela
 
 ## Current State
 
-- Git repository initialized with `.gitignore` configured to exclude sensitive files
-- Secrets are stored in `.env` files (excluded from git)
-- `.env.example` templates are tracked for documentation
+- All secrets are **SOPS + age encrypted** and committed to git. Plaintext secrets never enter the repository.
+- Encryption rules live in [`.sops.yaml`](.sops.yaml): `.env` files are committed as `.env.enc`, along with
+  `*.secret.yml`, `*.secret.json`, `*.tfvars`, the SSH CA key (`ssh-ca/ca_key.enc`), Talos secrets/machine configs
+  (secret fields only), and k8s GitOps secrets (`k8s/**/*.secret.yaml`, decrypted in-cluster by Flux).
+- `.env.example` templates are tracked for documentation.
+- The age private key is **not** in the repo. It lives at `~/.config/sops/age/keys.txt` on admin machines and is
+  provided to CI as a Forgejo secret.
 
----
+### Working with secrets
+
+```bash
+# One-time setup: install sops/age and create the age key
+./scripts/setup-sops.sh
+
+# Edit the plaintext of an encrypted file in place (decrypts, opens $EDITOR, re-encrypts)
+sops cluster/ts-router/traefik/.env.enc
+
+# Encrypt a newly created plaintext .env (writes <file>.enc)
+./scripts/encrypt-secrets.sh
+
+# View an encrypted file without editing
+sops --decrypt cluster/ts-router/traefik/.env.enc
+```
 
 ## Secret Locations
 
-| Service | Secret File | Template |
-|---------|-------------|----------|
-| Traefik | `cluster/ts-router/traefik/.env` | `.env.example` |
-| Nebula-sync | `cluster/ts-router/nebula-sync/.env` | `.env.example` |
-| Homarr | `cluster/ts-router/dashboard/homarr/.env` | `.env.example` |
-| Servarr Stack | `cluster/servarr/servarr/.env` | `.env.example` |
-| Tube Archivist | `cluster/servarr/tubearchivist/.env` | `.env.example` |
-| AlertManager | `cluster/monitor/prometheus/alertmanager/alertmanager.yml` | `alertmanager.yml.example` |
+Secrets are grouped by owning stack rather than by service; every stack directory has a `.env.enc`
+next to its `.env.example` (e.g. `cluster/ts-router/traefik/`, `cluster/servarr/servarr/`,
+`cluster/monitor/notify-bot/`, `cloud/hostinger/srv1517572/...`). Larger configs are stored as
+encrypted YAML/JSON:
 
----
+| Secret | File |
+|--------|------|
+| Monitoring agent credentials | `ansible/secrets/monitoring.secret.yml` |
+| Proxmox Backup Server credentials / encryption key | `ansible/secrets/pbs.secret.yml`, `ansible/secrets/pbs-encryption-key.secret.json` |
+| pve-exporter credentials | `cluster/monitor/prometheus/pve-exporter/pve.secret.yml` |
+| Authelia config secrets / user database | `cluster/ts-router/authelia/config/secrets.secret.yml`, `users_database.secret.yml` |
+| SSH CA private key | `ansible/ssh-ca/ca_key.enc` |
+| Talos secrets + machine configs | `cluster/dell-optiplex/secrets.yaml`, `controlplane.yaml`, `worker*.yaml` |
+| Kubernetes app/infra secrets | `k8s/**/*.secret.yaml` |
 
 ## Credential Rotation Reference
 
 Use this section when you need to rotate credentials (routine maintenance or suspected compromise).
+In every case the flow is: edit the encrypted file with `sops <file>`, commit, then deploy/apply.
 
 ### Cloudflare API Token
 ```bash
-# Location: cluster/ts-router/traefik/.env
-# Generate at: https://dash.cloudflare.com/profile/api-tokens
-# Permissions: Zone:DNS:Edit
-
-CF_DNS_API_TOKEN=your_token_here
+sops cloud/hostinger/srv1517572/traefik/.env.enc   # CF_DNS_API_TOKEN
+# Generate at: https://dash.cloudflare.com/profile/api-tokens (Zone:DNS:Edit)
 
 # After updating:
-docker compose -f cluster/ts-router/traefik/compose.yaml restart
+ansible-playbook ansible/playbooks/deploy.yml -l srv1517572   # or restart traefik on the target host
 ```
 
-### Telegram Bot Token (AlertManager)
+### Telegram Bot Token (notify-bot / Alertmanager)
 ```bash
-# Location: cluster/monitor/prometheus/alertmanager/alertmanager.yml
 # Generate via @BotFather on Telegram
-
-bot_token: 'your_bot_token'
-chat_id: your_chat_id
-
-# After updating:
-docker compose restart alertmanager
+sops cluster/monitor/notify-bot/.env.enc          # TELEGRAM_BOT_TOKEN, WEBHOOK_SECRET
 ```
+For Alertmanager notifications, also update the notification config used by the playbooks
+(`ansible/inventory/group_vars/all.yml`) and deploy with Ansible.
 
 ### PIA VPN Credentials
 ```bash
-# Location: cluster/servarr/servarr/.env
+sops cluster/servarr/servarr/.env.enc              # PIA_USER, PIA_PASS
 # Manage at: https://www.privateinternetaccess.com/account/client-control-panel
-
-PIA_USER=your_username
-PIA_PASS=your_password
 ```
 
----
+### age key compromise
+If the age key leaks, every secret in the repo must be considered compromised: rotate the credentials above,
+generate a new age key with `./scripts/setup-sops.sh`, replace the recipient in `.sops.yaml`, run
+`sops updatekeys` on every encrypted file, and update the key in Forgejo Actions secrets.
 
 ## Best Practices
 
@@ -70,8 +86,11 @@ PIA_PASS=your_password
 git status
 git diff --staged
 
-# Verify no secrets in staged files
-git diff --staged | grep -iE "(password|secret|token|key|api)"
+# Plaintext secrets paths are gitignored, but double-check
+git diff --staged --name-only | grep -E '\.env$|\.secret\.(yml|json|yaml)$|\.tfvars$'
+
+# Ensure no plaintext slipped into tracked files
+git diff --staged | grep -iE "(password|secret|token|key|api)" | head
 ```
 
 ### Generating Strong Passwords
@@ -93,65 +112,31 @@ openssl rand -hex 24
 | Annually | Database passwords, encryption keys |
 | Immediately | After any suspected compromise |
 
-### Backup Before Changes
-```bash
-# Backup all .env files
-for f in $(find . -name ".env" -type f); do
-  cp "$f" "${f}.backup.$(date +%Y%m%d)"
-done
-```
-
----
-
-## Verifying Services After Changes
-
-```bash
-# Check all containers are running
-docker ps --format "table {{.Names}}\t{{.Status}}"
-
-# Check Traefik logs
-docker logs traefik 2>&1 | tail -50
-
-# Test Authelia
-curl -sI https://auth.sf.penk.in | head -5
-
-# Test AlertManager (send test notification)
-curl -X POST http://localhost:9093/api/v1/alerts \
-  -H "Content-Type: application/json" \
-  -d '[{"labels":{"alertname":"TestAlert"}}]'
-```
-
----
-
 ## Security Architecture
 
 ### Network Security
-- All external traffic routes through Traefik reverse proxy
+- External traffic routes through Traefik reverse proxy (Docker on `ts-router` / VPS, ingress on k8s)
 - HTTPS enforced with automatic Let's Encrypt certificates via Cloudflare DNS
-- Authelia SSO protects sensitive services (*arr stack, monitoring)
-- Internal services communicate over Docker networks
+- Authelia SSO protects sensitive services (*arr stack, monitoring); Cloudflare Access fronts public endpoints
+- Internal services communicate over Docker networks; Tailscale provides private access to the LAN
 
-### Docker Security
+### Docker / k8s Security
 - Docker socket access via `docker-socket-proxy` (limited API exposure)
 - Containers run with `no-new-privileges` where possible
-- TLS verification only disabled for specific self-signed backends (Proxmox, Synology)
+- k8s secrets are decrypted in-cluster by Flux's kustomize-controller (SOPS)
 
 ### Access Control
 - Authelia provides centralized authentication
 - Forward auth middleware on Traefik routes
-- IP whitelist middleware available for additional restriction
+- Tailscale ACLs (Terraform-managed) restrict which devices reach which hosts
+- SSH access to hosts via the SSH CA (`ansible/ssh-ca/`, short-lived signed certificates)
 
----
-
-Test commig signing
-
----
 ## Incident Response
 
 If you suspect a security breach:
 
 1. **Contain** - Disable external access via Cloudflare or firewall
-2. **Assess** - Check logs in Authelia, Traefik, and affected services
-3. **Rotate** - Change all potentially compromised credentials
+2. **Assess** - Check logs in Authelia, Traefik, and affected services (Loki holds cluster logs)
+3. **Rotate** - Change all potentially compromised credentials, including the age key if it may have leaked
 4. **Monitor** - Watch for continued unauthorized activity
 5. **Review** - Identify how the breach occurred and prevent recurrence

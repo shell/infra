@@ -17,7 +17,7 @@ if ! grep -q "age1[a-z0-9]\{58\}" .sops.yaml 2>/dev/null; then
 fi
 
 # Find all .env files (excluding .env.example and .env.enc)
-ENV_FILES=$(find cluster -name ".env" -type f ! -name "*.example" ! -name "*.enc" 2>/dev/null)
+ENV_FILES=$(find cluster cloud -name ".env" -type f ! -name "*.example" ! -name "*.enc" 2>/dev/null)
 
 if [ -z "$ENV_FILES" ]; then
     echo "No .env files found to encrypt"
@@ -41,7 +41,7 @@ done
 
 # Encrypt cluster *.secret.yml files in place (SOPS rule already covers this
 # path pattern in .sops.yaml — this just automates running `sops -e -i`)
-SECRET_YML_FILES=$(find cluster -name "*.secret.yml" -type f 2>/dev/null)
+SECRET_YML_FILES=$(find cluster cloud ansible -name "*.secret.yml" -type f 2>/dev/null)
 
 if [ -n "$SECRET_YML_FILES" ]; then
     echo "Found *.secret.yml files:"
