@@ -1,5 +1,8 @@
 # Open Wearables: wearable data platform (https://github.com/the-momentum/open-wearables)
 # Published production images (docs/deployment/docker.mdx upstream), no dev compose.
+# Nightly, not 0.11.0: the Connect iOS app needs /instance/info and the mobile app
+# registration that only exist after 0.11.0. Pinned to one commit; move to a
+# release tag once 0.12 ships.
 #   Portal https://ow.sf.penk.in, API https://ow-api.sf.penk.in, via ts-router
 #   Traefik (no Authelia: portal admin login, API keys).
 # Deployed from the Mac, not Forgejo Deploy: ansible-playbook playbooks/deploy.yml -l tools
@@ -12,11 +15,17 @@ x-logging: &logging
   options: {max-size: "10m", max-file: "3"}
 
 x-backend: &backend
-  image: themomentum/open-wearables-backend:0.11.0
+  image: themomentum/open-wearables-backend:nightly-210a7f1
   env_file: [./.env]
   environment:
     DB_HOST: db
     REDIS_HOST: redis
+    # Settings > Mobile app (Connect app registration with licenses.openwearables.io)
+    MOBILE_APP_ENABLED: "true"
+    # Client IP from Traefik's X-Forwarded-For (invitation code rate limits per IP)
+    FORWARDED_ALLOW_IPS: 192.168.10.141
+    # Store workout routes and samples from the mobile app (more DB storage)
+    INGEST_WORKOUT_SAMPLES: "true"
   restart: unless-stopped
   logging: *logging
 
@@ -69,7 +78,7 @@ services:
     depends_on: [app]
 
   frontend:
-    image: themomentum/open-wearables-frontend:0.11.0
+    image: themomentum/open-wearables-frontend:nightly-210a7f1
     environment:
       VITE_API_URL: https://ow-api.sf.penk.in
       API_URL: http://app:8000
