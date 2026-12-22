@@ -1,0 +1,106 @@
+# Open Wearables: wearable data platform (https://github.com/the-momentum/open-wearables)
+# Published production images (docs/deployment/docker.mdx upstream), no dev compose.
+#   Portal https://ow.sf.penk.in, API https://ow-api.sf.penk.in, via ts-router
+#   Traefik (no Authelia: portal admin login, API keys).
+# Deployed from the Mac, not Forgejo Deploy: ansible-playbook playbooks/deploy.yml -l tools
+# Volume names differ from the trial stack's (open-wearables_postgres_data etc.),
+# so this starts with empty data.
+name: open-wearables
+
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+
+x-backend: &backend
+  image: themomentum/open-wearables-backend:0.11.0
+  env_file: [./.env]
+  environment:
+    DB_HOST: db
+    REDIS_HOST: redis
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: open-wearables
+      POSTGRES_USER: open-wearables
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set in .env.enc}
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U open-wearables -d open-wearables"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:8.8.6
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+    restart: unless-stopped
+    logging: *logging
+
+  app:
+    <<: *backend
+    command: scripts/start/app.sh
+    ports:
+      # UFW allows Traefik (ts-router) only (host_vars/tools.yml)
+      - "8000:8000"
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+
+  celery-worker:
+    <<: *backend
+    command: scripts/start/worker.sh
+    # The Apple XML import holds the whole run in memory (~6.2 GiB for 2.8M
+    # records); tools has 8 GB RAM + 8 GB swap for it.
+    stop_grace_period: 60s
+    depends_on: [app]
+
+  celery-beat:
+    <<: *backend
+    command: scripts/start/beat.sh
+    depends_on: [app]
+
+  frontend:
+    image: themomentum/open-wearables-frontend:0.11.0
+    environment:
+      VITE_API_URL: https://ow-api.sf.penk.in
+      API_URL: http://app:8000
+      # SvelteKit adapter-node: the public origin, or login POSTs fail the CSRF check
+      ORIGIN: https://ow.sf.penk.in
+    ports:
+      # UFW allows Traefik (ts-router) only (host_vars/tools.yml)
+      - "3000:3000"
+    depends_on: [app]
+    restart: unless-stopped
+    logging: *logging
+
+  # S3-compatible store for large Apple Health export.xml uploads (multipart,
+  # presigned URLs). Not behind Traefik: loopback only, so upload on tools
+  # itself or through `ssh -L 9000:localhost:9000 vlad@192.168.10.143`.
+  s3:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${AWS_ACCESS_KEY_ID:?set in .env.enc}
+      RUSTFS_SECRET_KEY: ${AWS_SECRET_ACCESS_KEY:?set in .env.enc}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "false"
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - s3_data:/data
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  db_data:
+  redis:
+  s3_data:

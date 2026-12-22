@@ -1,0 +1,11 @@
+---
+# tools specific variables
+# Experimental host: FreeReps + Open Wearables (cluster/tools/), deployed from
+# the Mac (`ansible-playbook playbooks/deploy.yml -l tools`), not Forgejo Deploy.
+
+firewall_rules:
+  # Own logins, no Authelia: reached through Traefik on ts-router only
+  - { route: true, from: "{{ firewall_traefik }}", port: 8080, comment: "FreeReps" }
+  - { route: true, from: "{{ firewall_traefik }}", port: 3000, comment: "Open Wearables portal" }
+  - { route: true, from: "{{ firewall_traefik }}", port: 8000, comment: "Open Wearables API" }
+  # RustFS (9000) is bound to 127.0.0.1, so it needs no rule

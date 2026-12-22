@@ -1,0 +1,46 @@
+# FreeReps: Apple Health dashboard + MCP (https://github.com/meltforce/freereps)
+# https://freereps.sf.penk.in via ts-router Traefik (no Authelia: FreeReps' own
+# password login + personal access tokens for the iOS app / Shortcut).
+# Deployed from the Mac, not Forgejo Deploy: ansible-playbook playbooks/deploy.yml -l tools
+name: freereps
+
+services:
+  db:
+    image: timescale/timescaledb:2.32.3-pg16
+    environment:
+      POSTGRES_DB: freereps
+      POSTGRES_USER: freereps
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env.enc}
+    volumes:
+      # Not "pgdata": that name belongs to the trial stack (freereps_pgdata)
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U freereps"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  freereps:
+    image: meltforce/freereps:2.4.6
+    ports:
+      # UFW allows Traefik (ts-router) only (host_vars/tools.yml)
+      - "8080:8080"
+    environment:
+      FREEREPS_DB_HOST: db
+      FREEREPS_DB_PORT: "5432"
+      FREEREPS_DB_NAME: freereps
+      FREEREPS_DB_USER: freereps
+      FREEREPS_DB_PASSWORD: ${POSTGRES_PASSWORD:?set in .env.enc}
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  db_data:

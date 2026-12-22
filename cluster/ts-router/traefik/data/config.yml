@@ -154,6 +154,27 @@ http:
       tls: {}
       service: dozzle
 
+    # ======== Health (tools, experimental: often powered off) ========
+    # No Authelia: FreeReps password login + tokens, OW portal login + API keys
+    freereps:
+      entryPoints: ["https"]
+      rule: "Host(`freereps.sf.penk.in`)"
+      middlewares: [default-headers, https-redirectscheme]
+      tls: {}
+      service: freereps
+    openwearables:
+      entryPoints: ["https"]
+      rule: "Host(`ow.sf.penk.in`)"
+      middlewares: [default-headers, https-redirectscheme]
+      tls: {}
+      service: openwearables
+    openwearables-api:
+      entryPoints: ["https"]
+      rule: "Host(`ow-api.sf.penk.in`)"
+      middlewares: [default-headers, https-redirectscheme]
+      tls: {}
+      service: openwearables-api
+
     # ======== Media ========
     jellyfin:
       entryPoints:
@@ -428,6 +449,21 @@ http:
       loadBalancer:
         servers:
           - url: "http://192.168.10.230:8080"
+        passHostHeader: true
+    freereps:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.10.143:8080"
+        passHostHeader: true
+    openwearables:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.10.143:3000"
+        passHostHeader: true
+    openwearables-api:
+      loadBalancer:
+        servers:
+          - url: "http://192.168.10.143:8000"
         passHostHeader: true
     jellyfin:
       loadBalancer:

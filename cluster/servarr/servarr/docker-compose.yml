@@ -161,7 +161,7 @@ services:
       - ${DATA_ROOT}:/data
     restart: unless-stopped
     healthcheck:
-      test: [ "CMD", "curl", "--fail", "http://127.0.0.1:6767/bazarr/ping" ]
+      test: [ "CMD", "curl", "--fail", "http://127.0.0.1:6767/ping" ]
       interval: 5s
       retries: 10
     depends_on:
