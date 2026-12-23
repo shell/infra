@@ -1,0 +1,57 @@
+# maptoposter (https://maptoposter.penk.in) and the Hostinger VPS it runs on.
+# Metrics: maptoposter-web docs/design.md §10. The general host rules
+# (rules/host.yml) also apply to the VPS through job="vps-node".
+groups:
+  - name: maptoposter
+    rules:
+    - alert: VpsTargetDown
+      expr: up{job=~"vps-node|maptoposter"} == 0
+      for: 5m
+      labels:
+        severity: critical
+      annotations:
+        summary: 'VPS metrics unreachable'
+        description: '{{ $labels.job }} on {{ $labels.hostname }} has not answered over Tailscale for 5m. If both jobs are down, suspect the VPS or Tailscale; if only maptoposter is, its container.'
+    - alert: MaptoposterNoWorkers
+      expr: sum(maptoposter_jobs{state="queued"}) > 0 and sum(maptoposter_workers_seen) == 0
+      for: 10m
+      labels:
+        severity: critical
+      annotations:
+        summary: 'maptoposter has no render workers'
+        description: '{{ printf "%.0f" $value }} job(s) queued and no worker seen for 10m: check `kubectl -n maptoposter-worker get pods`'
+    # Workers are alive but not picking up jobs (NoWorkers covers the other case).
+    # Jobs waiting out a retry delay don't count towards the age.
+    - alert: MaptoposterQueueStuck
+      expr: maptoposter_oldest_claimable_job_age_seconds > 1800 and on() sum(maptoposter_workers_seen) > 0
+      for: 5m
+      labels:
+        severity: warning
+      annotations:
+        summary: 'maptoposter queue is stuck'
+        description: 'A job has been waiting for {{ $value | humanizeDuration }} (> 30m) while workers are up'
+    # city_not_found is left out: it is almost always a typo. The minimum is 5
+    # finished jobs; 4.5 because increase() extrapolates to fractions.
+    - alert: MaptoposterFailureRate
+      expr: |-
+        sum(increase(maptoposter_jobs_finished_total{result!~"done|city_not_found"}[1h]))
+          / sum(increase(maptoposter_jobs_finished_total{result!="city_not_found"}[1h])) > 0.3
+        and sum(increase(maptoposter_jobs_finished_total{result!="city_not_found"}[1h])) >= 4.5
+      for: 0m
+      labels:
+        severity: warning
+      annotations:
+        summary: 'maptoposter renders are failing'
+        description: |-
+          {{ $value | humanizePercentage }} of jobs failed in the last hour (> 30%){{ range query `sort_desc(sum by (result) (increase(maptoposter_jobs_finished_total{result!~"done|city_not_found"}[1h])) > 0.5)` }}
+          • {{ .Labels.result }} ×{{ printf "%.0f" .Value }}{{ end }}
+    # Posters are never deleted, so this is the cue to add disk or move them to
+    # B2. HostOutOfDiskSpace still fires at 90%.
+    - alert: VpsDiskFilling
+      expr: (1 - node_filesystem_avail_bytes{job="vps-node", mountpoint="/"} / node_filesystem_size_bytes{job="vps-node", mountpoint="/"}) * 100 >= 85
+      for: 10m
+      labels:
+        severity: warning
+      annotations:
+        summary: 'VPS disk filling up'
+        description: '{{ $labels.hostname }} root disk is {{ printf "%.0f" $value }}% full (>= 85%)'

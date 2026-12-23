@@ -2,8 +2,10 @@
 groups:
   - name: Prometheus
     rules:
+    # The VPS jobs cross the internet, where a single failed scrape is normal:
+    # VpsTargetDown (rules/maptoposter.yml) watches them with a delay instead.
     - alert: PrometheusTargetMissing
-      expr: up{expected_offline!="true"} == 0
+      expr: up{expected_offline!="true", job!~"vps-node|maptoposter"} == 0
       for: 0m
       labels:
         severity: critical

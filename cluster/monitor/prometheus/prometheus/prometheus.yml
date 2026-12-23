@@ -58,11 +58,28 @@ scrape_configs:
     file_sd_configs:
       - files:
           - /etc/prometheus/targets/node-exporter.yml
+
+  # Hostinger VPS, scraped over Tailscale (this host is tag:monitor in
+  # terraform/tailscale/policy.hujson.tftpl). PrometheusTargetMissing skips
+  # both jobs; VpsTargetDown in rules/maptoposter.yml covers them.
+  - job_name: 'vps-node'  # ansible/playbooks/vps-monitoring.yml
+    static_configs:
+      - targets: ['100.96.48.56:9100']
+        labels:
+          hostname: srv1517572
+
+  - job_name: 'maptoposter'  # cloud/hostinger/srv1517572/maptoposter
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['100.96.48.56:9464']
+        labels:
+          hostname: srv1517572
 rule_files:
   - "rules/prometheus.yml"
   - "rules/host.yml"
   - "rules/traefik.yml"
   - "rules/kubernetes.yml"
+  - "rules/maptoposter.yml"
 alerting:
   alertmanagers:
     - scheme: http
