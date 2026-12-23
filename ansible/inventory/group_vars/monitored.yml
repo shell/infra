@@ -15,7 +15,7 @@ monitoring_agents:
 # --- dozzle_agent (roles/monitoring_agents/agents/dozzle_agent) ---
 # Keep in step with the hub image in cluster/monitor/dozzle/compose.yml
 # renovate: datasource=docker depName=amir20/dozzle
-dozzle_version: v11.6.1
+dozzle_version: v11.6.4
 dozzle_agent_port: 7007
 # Runs the hub (reads its own Docker socket, so gets no agent)
 dozzle_hub_host: monitor

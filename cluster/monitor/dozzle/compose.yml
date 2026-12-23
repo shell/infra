@@ -5,7 +5,7 @@
 services:
   dozzle:
     # Keep in step with dozzle_version (group_vars/monitored.yml)
-    image: amir20/dozzle:v11.6.1
+    image: amir20/dozzle:v11.6.4
     container_name: dozzle
     restart: unless-stopped
     ports:
