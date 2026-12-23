@@ -2,8 +2,9 @@
 // from the 1Password item "tailscale-users". Edit here, not in the admin console.
 //
 // Model: people get everything, machines get nothing. Infrastructure devices
-// are tagged by function and appear in no grant as a source, so they only
+// are tagged by function and get no IP access as a source, so they only
 // accept and forward traffic and never open connections into the tailnet.
+// One exception: tag:monitor may scrape two metrics ports on the VPS.
 {
 	// Homelab LAN (192.168.10.0/24), reached through the tag:router subnet routers
 	"hosts": {
@@ -23,12 +24,16 @@
 	//   tag:router    ts-router (VM), ts-router-nuc (LXC): LAN subnet route
 	//   tag:exit-node routers, zima-msk, zima-rov, srv1517572: exit node
 	//   tag:relay     srv1517572 (Hostinger VPS): peer relay
+	//   tag:monitor   monitor (VM): Prometheus. Joins with --shields-up, because
+	//                 tailnet traffic is accepted ahead of its UFW rules and
+	//                 Loki/Prometheus have no auth. People use the LAN route.
 	//   tag:terraform the Terraform OAuth client; it can apply the tags it owns
 	"tagOwners": {
 		"tag:terraform": ["autogroup:admin"],
 		"tag:router":    ["autogroup:admin", "tag:terraform"],
 		"tag:exit-node": ["autogroup:admin", "tag:terraform"],
 		"tag:relay":     ["autogroup:admin", "tag:terraform"],
+		"tag:monitor":   ["autogroup:admin", "tag:terraform"],
 	},
 
 	// Routes approve themselves when a tagged device (re)advertises them.
@@ -58,6 +63,12 @@
 			"src": ["autogroup:member", "tag:exit-node", "tag:router"],
 			"dst": ["tag:relay"],
 			"app": {"tailscale.com/cap/relay": []},
+		},
+		// Prometheus scrapes the VPS: maptoposter API metrics and node_exporter
+		{
+			"src": ["tag:monitor"],
+			"dst": ["tag:relay"],
+			"ip":  ["tcp:9464", "tcp:9100"],
 		},
 	],
 
@@ -98,7 +109,13 @@
 		},
 		{
 			"src":  "tag:relay",
-			"deny": ["pve-nuc:8006", "pi-hole:53", "tag:router:22", "tag:exit-node:22", "tag:relay:22"],
+			"deny": ["pve-nuc:8006", "pi-hole:53", "tag:router:22", "tag:exit-node:22", "tag:relay:22", "tag:monitor:9090"],
+		},
+		// Except Prometheus, which reaches the VPS metrics ports and nothing else
+		{
+			"src":    "tag:monitor",
+			"accept": ["tag:relay:9464", "tag:relay:9100"],
+			"deny":   ["pve-nuc:8006", "pi-hole:53", "tag:router:22", "tag:exit-node:22", "tag:relay:22"],
 		},
 	],
 }
