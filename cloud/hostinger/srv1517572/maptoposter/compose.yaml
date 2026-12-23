@@ -6,7 +6,7 @@
 # (docker login ghcr.io with a read:packages token) before `compose pull`.
 services:
   maptoposter-api:
-    image: ghcr.io/shell/maptoposter-api:0.2.0
+    image: ghcr.io/shell/maptoposter-api:0.3.0
     container_name: maptoposter-api
     restart: unless-stopped
     read_only: true
@@ -29,6 +29,12 @@ services:
       # Jobs per visitor per 30 min. Kept below the queue cap (MAX_QUEUE, 20)
       # so one visitor cannot fill the whole queue.
       RATE_LIMIT_JOBS: "10"
+      METRICS_PORT: "9464"
+    ports:
+      # Prometheus metrics, on the VPS's Tailscale address only (vps_tailscale_ip
+      # in host_vars). Never publish this on a public address. The bind works
+      # before Tailscale is up thanks to ip_nonlocal_bind (vps-monitoring.yml).
+      - "100.96.48.56:9464:9464"
     volumes:
       - data:/data        # SQLite queue
       - posters:/posters  # rendered PNGs; never pruned automatically

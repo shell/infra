@@ -1,0 +1,57 @@
+---
+# node_exporter on VPS hosts, reachable over Tailscale only
+#
+# Prometheus on monitor scrapes it (cluster/monitor/prometheus). The VPS is not
+# in the `monitored` group: that also installs agents that push to home, and
+# the tailnet policy doesn't let the VPS open connections.
+#
+# Usage:
+#   ansible-playbook playbooks/vps-monitoring.yml -l srv1517572
+#   Dry run: ansible-playbook playbooks/vps-monitoring.yml -l srv1517572 --check
+#
+# Needs GNU tar on the controller (macOS: brew install gnu-tar) and
+# ansible-galaxy collection install -r requirements.yml
+
+- name: Provision monitoring on VPS hosts
+  hosts: vps_hosts
+  become: true
+  vars_files:
+    # Same node_exporter version, port and collectors as the home hosts
+    - ../inventory/group_vars/monitored.yml
+
+  pre_tasks:
+    - name: Check that the Tailscale address is set and in the tailnet range
+      ansible.builtin.assert:
+        that:
+          - vps_tailscale_ip is defined
+          - vps_tailscale_ip is match('100\.')
+        fail_msg: "Set vps_tailscale_ip in host_vars/{{ inventory_hostname }}.yml (tailscale ip -4)"
+        quiet: true
+
+    # Services bound to the Tailscale address must start even when Tailscale
+    # isn't up yet; otherwise the maptoposter container could stay down after a boot.
+    - name: Allow binding to the Tailscale address before it exists
+      ansible.posix.sysctl:
+        name: net.ipv4.ip_nonlocal_bind
+        value: '1'
+        sysctl_file: /etc/sysctl.d/60-tailscale-bind.conf
+        sysctl_set: true
+        state: present
+        reload: true
+
+  tasks:
+    - name: Install node_exporter
+      ansible.builtin.include_role:
+        name: prometheus.prometheus.node_exporter
+      vars:
+        node_exporter_web_listen_address: "{{ vps_tailscale_ip }}:{{ node_exporter_port }}"
+
+    - name: Wait for the metrics endpoint
+      ansible.builtin.uri:
+        url: "http://{{ vps_tailscale_ip }}:{{ node_exporter_port }}/metrics"
+        status_code: 200
+      register: _ne_health
+      until: _ne_health.status == 200
+      retries: 10
+      delay: 2
+      when: not ansible_check_mode

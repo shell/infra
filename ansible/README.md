@@ -149,6 +149,7 @@ ansible-playbook playbooks/host-cleanup.yml -K -e notify_telegram=true
 | `vps-docker-setup.yml` | Install Docker CE + Compose plugin |
 | `vps-deploy.yml` | Deploy Docker Compose services to VPS hosts |
 | `vps-harden.yml` | Idempotent security hardening (SSH, UFW, fail2ban, MOTD) |
+| `vps-monitoring.yml` | node_exporter, listening on the Tailscale address only |
 
 ```bash
 cd ansible
@@ -277,6 +278,7 @@ ansible/
 │   ├── vps-docker-setup.yml    # VPS: install Docker
 │   ├── vps-deploy.yml          # VPS: deploy Docker Compose services
 │   ├── vps-harden.yml          # VPS: SSH, UFW, fail2ban, MOTD
+│   ├── vps-monitoring.yml      # VPS: node_exporter over Tailscale
 │   └── templates/
 │       ├── vps-motd-dashboard.sh.j2
 │       └── vps-fail2ban-jail.local.j2

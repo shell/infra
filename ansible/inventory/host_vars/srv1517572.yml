@@ -13,6 +13,10 @@ docker_compose_dirs:
 vps_docker_networks:
   - proxy
 
+# Tailscale IPv4 address. Metrics listen here only, for Prometheus on monitor:
+# node_exporter (vps-monitoring.yml) and maptoposter (its compose.yaml).
+vps_tailscale_ip: 100.96.48.56
+
 # Jitsi videobridge UDP port
 vps_ufw_extra_ports:
   - { port: "10000", proto: udp, comment: "Jitsi videobridge" }

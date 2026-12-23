@@ -10,6 +10,7 @@ locals {
     "zima-msk"      = ["tag:exit-node"]
     "zima-rov"      = ["tag:exit-node"]
     "srv1517572"    = ["tag:exit-node", "tag:relay"]
+    "monitor"       = ["tag:monitor"]
   }
 }
 
