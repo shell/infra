@@ -159,6 +159,9 @@ identity_providers:
         client_secret: '$pbkdf2-sha512$310000$kkAlnLLLXkabZSwkWJPk4A$w4XC.wZvDhl1WVZzxKAInKXChoHej35owoNUY.fL/foscRtjT44RzpeSXYeMLIxIiMvTXTBNohHUiiH3mq5Llw'   # digest of the plain secret
         public: false
         authorization_policy: one_factor      # consider two_factor for a hypervisor
+        # Remember consent for a year instead of showing the consent screen on every login
+        consent_mode: 'pre-configured'
+        pre_configured_consent_duration: '1 year'
         require_pkce: true
         pkce_challenge_method: S256
         redirect_uris:
