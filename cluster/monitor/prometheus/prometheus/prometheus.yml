@@ -39,6 +39,11 @@ scrape_configs:
       - target_label: __address__
         replacement: 192.168.10.230:9221  # PVE exporter on monitor box
 
+  - job_name: 'pihole'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['pihole-exporter:9617']
+
   - job_name: 'alertmanager'
     static_configs:
       - targets:
