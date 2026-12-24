@@ -47,7 +47,7 @@ services:
     logging: *logging
 
   redis:
-    image: redis:8.8.6
+    image: redis:8.12.1
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis:/data
