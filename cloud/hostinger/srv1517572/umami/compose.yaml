@@ -28,7 +28,7 @@ services:
       start_period: 15s
 
   umami-db:
-    image: postgres:17.11-alpine
+    image: postgres:17.12-alpine
     container_name: umami-db
     restart: unless-stopped
     networks:
