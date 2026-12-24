@@ -63,7 +63,9 @@
       "id": 7, "type": "timeseries", "title": "Requests per hour", "description": "cached: served from disk without rendering", "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
       "datasource": { "type": "prometheus", "uid": "prometheus" }, "interval": "1h",
       "targets": [{ "refId": "A", "expr": "sum by (result) (increase(maptoposter_requests_total[1h]))", "legendFormat": "{{result}}" }],
-      "fieldConfig": { "defaults": { "decimals": 0, "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 0, "stacking": { "mode": "normal", "group": "A" } } }, "overrides": [] },
+      "fieldConfig": { "defaults": { "decimals": 0, "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 0, "stacking": { "mode": "normal", "group": "A" } } }, "overrides": [
+        { "matcher": { "id": "byName", "options": "rate_limited" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#8e8e8e" } }] }
+      ] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "desc" } }
     },
     {
@@ -71,7 +73,8 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" }, "interval": "1h",
       "targets": [{ "refId": "A", "expr": "sum by (result) (increase(maptoposter_jobs_finished_total[1h]))", "legendFormat": "{{result}}" }],
       "fieldConfig": { "defaults": { "decimals": 0, "min": 0, "custom": { "drawStyle": "bars", "fillOpacity": 80, "lineWidth": 0, "stacking": { "mode": "normal", "group": "A" } } }, "overrides": [
-        { "matcher": { "id": "byName", "options": "done" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }] }
+        { "matcher": { "id": "byName", "options": "done" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }] },
+        { "matcher": { "id": "byName", "options": "city_not_found" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#8e8e8e" } }] }
       ] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "desc" } }
     },
@@ -82,7 +85,7 @@
         { "refId": "A", "expr": "sum by (state) (maptoposter_jobs)", "legendFormat": "{{state}}" },
         { "refId": "B", "expr": "max(maptoposter_oldest_claimable_job_age_seconds)", "legendFormat": "oldest wait" }
       ],
-      "fieldConfig": { "defaults": { "decimals": 0, "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 1 } }, "overrides": [
+      "fieldConfig": { "defaults": { "decimals": 0, "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 1, "showPoints": "never" } }, "overrides": [
         { "matcher": { "id": "byName", "options": "oldest wait" }, "properties": [{ "id": "unit", "value": "s" }, { "id": "custom.axisPlacement", "value": "right" }, { "id": "custom.fillOpacity", "value": 0 }] }
       ] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "none" } }
@@ -94,7 +97,7 @@
         { "refId": "A", "expr": "histogram_quantile(0.5, sum by (le, format) (increase(maptoposter_render_duration_seconds_bucket[6h])))", "legendFormat": "{{format}} p50" },
         { "refId": "B", "expr": "histogram_quantile(0.95, sum by (le, format) (increase(maptoposter_render_duration_seconds_bucket[6h])))", "legendFormat": "{{format}} p95" }
       ],
-      "fieldConfig": { "defaults": { "unit": "s", "min": 0, "custom": { "fillOpacity": 0, "lineWidth": 1 } }, "overrides": [] },
+      "fieldConfig": { "defaults": { "unit": "s", "min": 0, "custom": { "fillOpacity": 0, "lineWidth": 1, "showPoints": "never" } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "desc" } }
     },
     {
@@ -111,7 +114,7 @@
         { "refId": "A", "expr": "max(maptoposter_posters_bytes)", "legendFormat": "posters" },
         { "refId": "B", "expr": "max(node_filesystem_avail_bytes{job=\"vps-node\", mountpoint=\"/\"})", "legendFormat": "VPS disk free" }
       ],
-      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 1 } }, "overrides": [] },
+      "fieldConfig": { "defaults": { "unit": "bytes", "min": 0, "custom": { "fillOpacity": 10, "lineWidth": 1, "showPoints": "never" } }, "overrides": [] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi", "sort": "none" } }
     }
   ]
