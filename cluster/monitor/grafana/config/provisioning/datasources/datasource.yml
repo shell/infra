@@ -16,6 +16,8 @@ datasources:
   isDefault: true
   access: proxy
   editable: true
+  jsonData:
+    alertmanagerUid: alertmanager
 
 - name: InfluxDB (Proxmox)
   uid: influxdb-proxmox
@@ -73,3 +75,17 @@ datasources:
   editable: true
   jsonData:
     maxLines: 1000
+    alertmanagerUid: alertmanager
+
+# Same Docker network. Lets Grafana show alerts and manage silences; rules stay
+# in Prometheus/Loki and delivery stays in Alertmanager -> notify-bot.
+- name: Alertmanager
+  uid: alertmanager
+  type: alertmanager
+  url: http://alertmanager:9093
+  access: proxy
+  editable: false
+  jsonData:
+    implementation: prometheus
+    # Don't route Grafana-managed alerts here (there are none today)
+    handleGrafanaManagedAlerts: false
