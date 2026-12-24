@@ -147,7 +147,7 @@ services:
   bazarr:
     # Deliberately NOT in piavpn's namespace, so subtitle traffic leaves from
     # the home IP
-    image: lscr.io/linuxserver/bazarr:1.6.2
+    image: lscr.io/linuxserver/bazarr:1.6.3
     container_name: bazarr
     ports:
       - 6767:6767
