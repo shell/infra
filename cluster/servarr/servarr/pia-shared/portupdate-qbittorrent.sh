@@ -36,13 +36,17 @@ if [ -n "$QBT_USER" ] && [ -n "$QBT_PASS" ]; then
   # Password goes in on stdin, not argv. A wrong password exits at once
   # instead of retrying, since qBittorrent bans an IP after repeated failures,
   # and here that IP is localhost.
+  # Success is 204 with no body on qBittorrent 5.3, but 200 "Ok." on 5.1, where
+  # a wrong password is also a 200, with body "Fails.".
   result=$(printf '%s' "$QBT_PASS" | curl --silent --max-time 10 \
-    --cookie-jar "$cookies" \
+    --cookie-jar "$cookies" --write-out '\n%{http_code}' \
     --data-urlencode "username=$QBT_USER" \
     --data-urlencode "password@-" \
     "$QBT_URL/api/v2/auth/login")
-  if [ "$result" != "Ok." ]; then
-    echo "ERROR: qBittorrent login failed for user '$QBT_USER' (response: ${result:-none})" >&2
+  status="${result##*$'\n'}"
+  body="${result%$'\n'*}"
+  if [ "$status" != "204" ] && [ "$status $body" != "200 Ok." ]; then
+    echo "ERROR: qBittorrent login failed for user '$QBT_USER' (HTTP $status: ${body:-no body})" >&2
     exit 1
   fi
 else
